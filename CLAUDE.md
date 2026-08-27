@@ -565,6 +565,21 @@ generation from structured results data (Recommendation 1), not live video AI.
 the women's-sports positioning pass (Recommendation 2) are both real, scoped, unstarted next
 steps for a future session to pick up.
 
+### 0.14 Public MCP server as a third discovery surface (added 2026-08-26)
+
+Founder asked to weigh building this product as an MCP server vs. a public API before building
+either. Short answer: they aren't competing options - both are thin clients of the same
+`src/db/queries.ts` layer (0.12's "the API is plumbing" framing). REST serves apps/extensions
+deciding a URL ahead of time; MCP serves an LLM agent deciding what to call from natural
+language. REST was already live (0.12, Section 58); MCP is genuinely new but thin, buildable on
+top of the same allowlist/query functions rather than as a separate system. Full comparison
+table, real package-version findings, and the build itself are in **Section 68** (execution
+log) - not duplicated here. Built and live: `/api/mcp` (3 tools: `search_games`,
+`get_school_schedule`, `get_event_details`), plus a REST hardening pass
+(`/api/v1/events/:id`, `/api/v1/leagues`) and a `/developers` docs page. Kept unauthenticated,
+matching the REST API's existing free/open posture; abuse mitigated via Vercel Firewall
+rate-limiting, not API keys.
+
 ---
 
 ## 1. What this is
@@ -4395,3 +4410,112 @@ Vemetric support directly with the concrete reproducible evidence now in hand: e
 domain, and a live 401 on `hub.vemetric.com/e` - a much stronger support ticket than the original
 generic "CORS error" would have been, since it points directly at their own auth check rather
 than something fixable from this app's config.
+
+## 68. Session log: 2026-08-26 — public MCP server + REST API hardening (a third discovery
+surface, alongside the mobile app and Chrome extension)
+
+Founder is building a mobile app and already shipped a Chrome extension (Section 0.10/67) as new
+distribution surfaces, and asked to add a third: an MCP server, an API, or both - weighed against
+each other first. Recorded here as **Section 0.14**.
+
+**They aren't actually competing options.** A small public v1 REST API already existed
+(`src/app/api/v1/events`, `src/app/api/v1/schools`, Section 58) as a thin client of the same
+`src/db/queries.ts` layer every surface reads through (Section 0.12's "the API is plumbing"
+framing). An MCP server is just another such thin client - instead of a human/app deciding a URL
+and params ahead of time, an LLM agent (Claude, or any MCP-compliant client) decides at
+conversation time which tool to call based on natural language ("what New England college hockey
+games are on this weekend"). Confirmed with the founder before building: the MCP server should
+be a **public discovery channel** (any AI assistant a real user has, not a private/internal
+tool), and the REST API should **stay free and open** - no API keys/tiers.
+
+**Comparison** (audience/build-cost/maturity/discovery/risk):
+
+| | REST v1 API | MCP server |
+|---|---|---|
+| Audience | Apps/extensions deciding URL+params ahead of time | An LLM agent deciding what to call from natural language |
+| Build cost from here | Already live; a small hardening pass | New but thin - mostly protocol plumbing via Vercel's `mcp-handler`, tool bodies are ~1-line wrappers around functions that already exist |
+| Maturity | REST/JSON, fully mature | Real and actively evolving - MCP was donated to a vendor-neutral Agentic AI Foundation; the protocol itself moved to a **2026-07-28 revision** (stateless-only, Client ID Metadata Documents replacing Dynamic Client Registration for OAuth) with a compatibility fallback for 2025-era clients, confirmed directly from the installed `mcp-handler` package's own README, not assumed |
+| Discovery | Search-indexed product pages; consumed by clients this team builds | No mature app-store-style marketplace yet. A registry (`registry.modelcontextprotocol.io`) exists but is a naming/metadata layer, not a ranked marketplace with real discovery traffic. In practice discovery today is "paste the server URL into the client's Settings -> Integrations." The new `/developers` page is the realistic near-term discovery mechanism, not a formality. |
+| Abuse/traffic risk | Bounded - one human, one fetch | An LLM agent can call a tool multiple times per conversation turn (retries/speculative calls) with no UI throttling it - mitigated with infra-level rate limiting (Vercel Firewall), not API keys, so the "stay free" decision holds either way |
+
+**Built, in order (matches the approved plan):**
+
+**Phase A - REST hardening**: extracted the events allowlist into `src/lib/publicEvent.ts`
+(`toPublicEvent()`, moved out of `api/v1/events/route.ts` unchanged; new `toPublicEventDetail()`
+extends it with score/boxscore/recap/resolved-league/special-venue fields) - both REST and MCP
+import from this one place, so the "explicit allowlist, not raw pass-through" discipline that
+caught a real field-leak bug in Section 58 lives in exactly one spot instead of being duplicated
+per surface. Added `GET /api/v1/events/:id` (single-event detail, closes a real gap - v1
+previously had no way to fetch one event) and `GET /api/v1/leagues` (trivial wrapper around the
+already-cached `getFilterOptions().leagues`). New `/developers` page documents all of this plus
+the MCP connector.
+
+**Phase B - MCP server, `src/app/api/mcp/route.ts`**: three tools, each a thin wrapper with no
+new query logic - `search_games` (wraps `getFilteredEvents()`, mirrors the REST filter
+vocabulary exactly), `get_school_schedule` (wraps `getSchoolBySlug`-adjacent fuzzy resolution +
+`getFilteredEvents({range: "season"})`), `get_event_details` (wraps `getEventById()`). School-
+name resolution reuses `findSchoolByName()` from `src/ingestion/upsert.ts` (the same fuzzy
+matcher ingestion already uses to resolve messy opponent-name text against seeded schools,
+Section 32) rather than building a second lookup mechanism - an LLM won't know internal school
+UUIDs any more than a raw opponent-name string from a feed does. Each tool returns both a
+human-readable `content` summary and a typed `structuredContent` block (both are real, current
+parts of the protocol per the SDK's own type definitions, not assumed from older docs). No
+`withMcpAuth` - matches the "stay free" decision. A `McpToolCalled` Vemetric event fires per call
+(via the existing `src/lib/vemetric.ts` wrapper, Section 65) so real volume is visible before any
+tighter throttling is ever considered.
+
+**Real package/API-shape correction found before writing any code, not assumed from prior
+knowledge**: my own working assumption going in was `@modelcontextprotocol/sdk` +
+`server.tool(...)` (the 1.x-era shape). Checking the actually-installed packages' own README and
+type definitions directly found this is stale - current `mcp-handler` (v2.1.1) requires
+`@modelcontextprotocol/server` (v2, a different package name entirely) and `zod@^4`, uses
+`registerTool()` not `.tool()` (variadic `.tool()` was removed in 2.x), and dropped the `basePath`
+config option entirely (the route is placed wherever you mount it, no config needed). Building
+from the stale API shape would have shipped code that doesn't even typecheck against the real
+installed package - caught before writing the route, not after.
+
+**Verified three ways, not just typechecked:**
+1. Local: raw JSON-RPC calls against `http://localhost:3000/api/mcp` (`tools/list` confirms all
+   3 schemas; `tools/call` for each tool against real local-pointing-at-Neon data) - equivalent to
+   what the official MCP Inspector checks, done via direct protocol calls since this environment
+   can't drive Inspector's own browser UI. `search_games({range:"week", sport:"soccer"})` returned
+   131 events, confirmed to exactly match `/api/v1/events?range=week&sport=soccer`'s count for the
+   same params - side-by-side, not just "looks plausible."
+2. **Leak check** (mirrors how the original REST leak was actually caught in Section 58): inspected
+   the raw `structuredContent` JSON directly for both `search_games` and `get_event_details` -
+   confirmed no internal-only field (`homeSchoolWebsiteUrl`/`homeSchoolCmsPlatform`) present,
+   exact match to the allowlist's declared keys.
+3. **Production, post-deploy**: same JSON-RPC calls against the live
+   `https://game-day-new-england.vercel.app/api/mcp` - confirmed working under real Vercel
+   serverless execution (not just local dev), real data (148 upcoming soccer games).
+4. Regression: `tsc --noEmit` and the full 134-test suite stayed clean throughout; `/api/v1/events`
+   output confirmed byte-identical before/after the `toPublicEvent()` extraction via direct curl.
+
+**Not literally done, and said plainly rather than overclaimed**: adding the deployed URL as a
+real Custom Connector inside Claude.ai/Claude Desktop's own UI and asking a real conversational
+question - that's a manual click-through step in a UI this session has no access to. Every part of
+what that test would actually exercise (protocol handshake, tool discovery, a real tool call
+against real production data, correct real answers) was verified directly via raw MCP JSON-RPC
+calls above; the founder can do the literal UI click-through whenever convenient as a final
+sanity check, not as something still technically unverified.
+
+**Abuse mitigation, built and confirmed live via the Vercel CLI** (`vercel firewall rules add`/
+`publish`, both worked directly from this session - no dashboard click-through needed): a per-IP
+rate limit on `/api/mcp`, 60 requests/60s fixed window, deny-on-exceed for 5 minutes. Confirmed
+enabled via `vercel firewall rules list` against the live production config after publishing.
+Deliberately generous (not tuned yet) - real `McpToolCalled` volume should inform whether this
+needs tightening, once `NEXT_PUBLIC_VEMETRIC_TOKEN`'s still-open 401 (this same section, above)
+gets resolved and that data starts flowing.
+
+**Also noted, not chased**: `npm audit` flagged 5 pre-existing vulnerabilities (4 moderate in an
+old `esbuild` pulled in transitively by `drizzle-kit`, 1 high in `nanoid`) - confirmed both are
+unrelated to the three packages this session actually added (`mcp-handler`,
+`@modelcontextprotocol/server`, `zod`), which introduced zero new findings themselves. Left alone
+rather than force-fixed mid-session (would bump `drizzle-kit` to a breaking-change version) -
+worth a dedicated pass later, not bundled into this feature.
+
+**Not yet done**: the founder's own literal Claude.ai/Claude Desktop connector click-through
+(see above - functionally already proven, just not clicked through in a real client UI); tuning
+the rate limit once real traffic data exists; submitting to the MCP registry
+(`registry.modelcontextprotocol.io`) - real but genuinely low-value right now per the comparison
+table above, a `/developers` page link is the more useful discovery investment at this stage.
