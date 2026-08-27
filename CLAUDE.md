@@ -4569,6 +4569,14 @@ account-level facts only the founder can resolve:**
   is unauthenticated.
 
 **Not yet done, all founder-owned per the above**: the personal Custom Connector click-through;
-resolving `LEGAL_ENTITY_NAME`; confirming Claude.ai plan tier; creating an OpenAI Developer
-Platform account and starting a real submission there to get the domain-verification token;
-walking both prepared packets through their respective portals.
+resolving `LEGAL_ENTITY_NAME`; creating an OpenAI Developer Platform account and starting a real
+submission there to get the domain-verification token; walking both prepared packets through
+their respective portals.
+
+**Confirmed with the founder: the Anthropic blocker is real, not hypothetical** - their Claude.ai
+account is individual/Pro, not Team/Enterprise. The Anthropic directory submission is genuinely
+not reachable until that changes (a real monthly-cost upgrade decision, not made here one way or
+the other) - `mcp-directory-submission/ANTHROPIC_SUBMISSION.md` stays ready to use whenever that
+decision is made, nothing about the packet goes stale in the meantime. The OpenAI path has no
+equivalent plan-tier gate found so far - only needs a developer account and the domain-
+verification token.
