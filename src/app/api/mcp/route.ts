@@ -15,6 +15,20 @@ import { trackEvent } from "@/lib/vemetric";
 
 const GENDERS = ["mens", "womens", "coed"] as const;
 
+/**
+ * All three tools are pure lookups against our own database - no writes, nothing that reaches
+ * outside this app. Set on every tool per both Anthropic's Connectors Directory requirement
+ * (readOnlyHint/destructiveHint) and OpenAI's app-directory requirement (readOnlyHint/
+ * openWorldHint/destructiveHint) - one shared object satisfies both, confirmed against the
+ * installed SDK's own ToolAnnotationsSchema shape rather than guessed.
+ */
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
 function summarizeEvents(events: PublicEvent[]): string {
   if (events.length === 0) return "No matching games found.";
   const lines = events.slice(0, 20).map((e) => {
@@ -63,6 +77,7 @@ const handler = createMcpHandler(
           gender: z.enum(GENDERS).optional(),
         }),
         outputSchema: z.object({ events: z.array(z.record(z.string(), z.unknown())) }),
+        annotations: READ_ONLY_ANNOTATIONS,
       },
       async ({ range, date, sport, school, league, division, state, gender }) => {
         trackEvent("McpToolCalled", "anonymous", { tool: "search_games" });
@@ -99,6 +114,7 @@ const handler = createMcpHandler(
           school: z.string().describe("A school name, e.g. 'Amherst' or 'UMass Lowell' - partial names are matched."),
         }),
         outputSchema: z.object({ events: z.array(z.record(z.string(), z.unknown())) }),
+        annotations: READ_ONLY_ANNOTATIONS,
       },
       async ({ school }) => {
         trackEvent("McpToolCalled", "anonymous", { tool: "get_school_schedule" });
@@ -131,6 +147,7 @@ const handler = createMcpHandler(
           eventId: z.string().describe("The event id, from a prior search_games or get_school_schedule result."),
         }),
         outputSchema: z.object({ event: z.record(z.string(), z.unknown()) }),
+        annotations: READ_ONLY_ANNOTATIONS,
       },
       async ({ eventId }) => {
         trackEvent("McpToolCalled", "anonymous", { tool: "get_event_details" });

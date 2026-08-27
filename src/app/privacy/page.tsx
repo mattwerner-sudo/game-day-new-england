@@ -5,7 +5,7 @@ const MAILING_ADDRESS = process.env.MAILING_ADDRESS ?? "[mailing address not yet
 // ("Game Day New England") isn't necessarily the same as the registered business entity that
 // legally operates it, and a privacy policy should name who "we" actually is.
 const LEGAL_ENTITY_NAME = process.env.LEGAL_ENTITY_NAME ?? "[legal entity name not yet configured]";
-const LAST_UPDATED = "August 20, 2026";
+const LAST_UPDATED = "August 26, 2026";
 
 export const metadata = { title: "Privacy Policy | Game Day New England" };
 
@@ -130,6 +130,27 @@ export default function PrivacyPage() {
               timestamp, nothing else) for our own reporting - that record isn&apos;t tied to a
               cookie, account, IP address, or any other identifier, and can&apos;t be traced back
               to you.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+              Public API and AI assistant (MCP) access
+            </h2>
+            <p className="mt-2">
+              We publish a free, public, unauthenticated API (
+              <Link
+                href="/developers"
+                className="text-orange-600 hover:underline dark:text-orange-400"
+              >
+                see /developers
+              </Link>
+              ) and an MCP server that lets AI assistants like Claude answer questions using our
+              schedule data. Both expose the exact same public schedule/ticket/streaming
+              information already shown on this site - nothing else. Requests to these don&apos;t
+              require an account, and we don&apos;t receive or store anything about who&apos;s
+              asking - only an anonymous count of which tool was called, for our own reliability
+              monitoring, the same way we count page views above.
             </p>
           </section>
 
