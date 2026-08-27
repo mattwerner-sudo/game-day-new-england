@@ -4519,3 +4519,56 @@ worth a dedicated pass later, not bundled into this feature.
 the rate limit once real traffic data exists; submitting to the MCP registry
 (`registry.modelcontextprotocol.io`) - real but genuinely low-value right now per the comparison
 table above, a `/developers` page link is the more useful discovery investment at this stage.
+
+**Same session, continued: prepped for Anthropic's Claude Connectors Directory and OpenAI's
+ChatGPT app directory**, after the founder asked to get listed on both. Researched each
+platform's real, current (2026) submission requirements directly via their own docs rather than
+assumed - confirmed a meaningful API/requirement drift from what a stale mental model would
+assume (mirrors the same "check the installed package, not prior knowledge" discipline that
+caught the `mcp-handler` version drift earlier in this same section).
+
+**Built - both required real, concrete technical work, not just paperwork:**
+- Added tool annotations (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) to
+  all 3 MCP tools (`READ_ONLY_ANNOTATIONS` in `src/app/api/mcp/route.ts`) - required by both
+  platforms (Anthropic needs `readOnlyHint`/`destructiveHint`; OpenAI additionally needs
+  `openWorldHint`), one shared object satisfies both since all 3 tools are genuinely read-only,
+  closed-system lookups. Field names/shape confirmed directly from the installed SDK's own
+  `ToolAnnotationsSchema`, not assumed from the docs prose.
+- Scaffolded OpenAI's domain-ownership verification endpoint
+  (`src/app/.well-known/openai-apps-challenge/route.ts`) - same env-var-gated "inert until
+  configured" pattern as every other vendor integration in this app; 404s until
+  `OPENAI_APPS_CHALLENGE_TOKEN` is set to a real token OpenAI issues once the founder actually
+  starts a submission there.
+- Added a "Public API and AI assistant (MCP) access" section to `/privacy` - same public data
+  already on the site, no personal data collected, anonymous per-tool-call counting only
+  (reuses the existing `McpToolCalled` Vemetric event, above).
+- `mcp-directory-submission/ANTHROPIC_SUBMISSION.md` and `OPENAI_SUBMISSION.md` - real,
+  ready-to-paste listing copy (name/tagline/description/use-cases/data-handling answers) for
+  each portal's actual current form fields (Anthropic's exact multi-step portal structure and
+  character limits were fetched and read directly from their docs, not guessed).
+
+**Real, honest blockers found and recorded, not glossed over - both submissions are gated on
+account-level facts only the founder can resolve:**
+- **Anthropic's submission portal requires a Team or Enterprise Claude.ai organization** -
+  confirmed directly from their docs; individual/Pro plans don't have the admin settings the
+  portal lives under. Whether the founder's Claude.ai account is already on Team/Enterprise, or
+  needs upgrading first, wasn't known and is a real cost decision, not something to assume.
+- Both portals ask for a **company name** - `LEGAL_ENTITY_NAME` is still an unset placeholder in
+  this app's own env vars (open since Section 54), so this needs a real decision either way,
+  independent of the MCP submission itself.
+- Both require being logged into the founder's own account to actually submit (compliance
+  acknowledgments, company info, support contact, a company website) - none of this is something
+  this session can complete on the founder's behalf, mirroring the Chrome Web Store precedent
+  (account creation + $5 fee + upload were the founder's own steps, Section 58-59) exactly.
+- **Adding the server as a personal Custom Connector inside the founder's own Claude.ai account**
+  (a separate, much smaller ask than the directory listing - just so *they* can use it) is also a
+  login-gated action this session has no access to perform - it needs the founder's own Claude.ai
+  session, not a workspace/sandboxed browser. Given as plain instructions instead: Claude.ai ->
+  Settings -> Connectors -> Add custom connector -> paste
+  `https://game-day-new-england.vercel.app/api/mcp`, no OAuth/auth setup needed since the server
+  is unauthenticated.
+
+**Not yet done, all founder-owned per the above**: the personal Custom Connector click-through;
+resolving `LEGAL_ENTITY_NAME`; confirming Claude.ai plan tier; creating an OpenAI Developer
+Platform account and starting a real submission there to get the domain-verification token;
+walking both prepared packets through their respective portals.
