@@ -105,6 +105,10 @@ const MERGEABLE_FIELDS = [
 export interface ReconcileResult {
   merged: { keptId: string; deletedId: string; mergedFields: string[] }[];
   skippedFollowed: { orphanId: string; reason: string }[];
+  /** Pairs whose rows vanished between the initial snapshot and the per-pair re-fetch - a
+   * concurrent process (another reconcile run, the ingest cron) deleted them mid-loop. Harmless
+   * to skip: whatever deleted them either was this same cleanup or will be reconciled next run. */
+  skippedConcurrent: { orphanId: string; matchId: string }[];
 }
 
 const homeSchools = alias(schools, "reconcile_home_schools");
@@ -159,7 +163,7 @@ export async function reconcileOrphanedOpponents(options: { dryRun?: boolean } =
     .innerJoin(awaySchools, eq(awayTeams.schoolId, awaySchools.id))
     .where(and(eq(events.type, "game"), isNotNull(events.homeTeamId), isNotNull(events.awayTeamId)));
 
-  const result: ReconcileResult = { merged: [], skippedFollowed: [] };
+  const result: ReconcileResult = { merged: [], skippedFollowed: [], skippedConcurrent: [] };
 
   for (const orphan of orphanRows) {
     const match = findDuplicateMatch(orphan, resolvedRows);
@@ -179,6 +183,13 @@ export async function reconcileOrphanedOpponents(options: { dryRun?: boolean } =
 
     const [orphanFull] = await db.select().from(events).where(eq(events.id, orphan.id));
     const [matchFull] = await db.select().from(events).where(eq(events.id, match.id));
+    // A concurrent process (another reconcile run, cron ingest) can delete either row between
+    // the snapshot queries above and this re-fetch - crashed for real on exactly this (a dry run
+    // racing a still-running --apply, CLAUDE.md Section 69), not a hypothetical.
+    if (!orphanFull || !matchFull) {
+      result.skippedConcurrent.push({ orphanId: orphan.id, matchId: match.id });
+      continue;
+    }
     const updates: Record<string, unknown> = {};
     for (const field of MERGEABLE_FIELDS) {
       if (matchFull[field] == null && orphanFull[field] != null) updates[field] = orphanFull[field];

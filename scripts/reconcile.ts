@@ -1,14 +1,13 @@
 import { reconcileOrphanedOpponents } from "../src/ingestion/reconcile";
 
 /**
- * Run after onboarding any new school - finds games ingested before that school existed (the
- * opponent recorded as unresolved raw text, since findSchoolByName had nothing to match) that
- * now have a real duplicate row from the new school's own feed, and merges them. See
- * src/ingestion/reconcile.ts and CLAUDE.md Section 53 for the full root cause.
+ * Manual entry point for the same reconciliation the daily cron now runs automatically
+ * (src/app/api/cron/reconcile/route.ts, added after Section 69's audit found 293 pairs of
+ * cron-ingest drift) - still useful for an immediate pass right after onboarding a new school
+ * rather than waiting for the nightly run. See src/ingestion/reconcile.ts and CLAUDE.md
+ * Section 53 for the full root cause.
  *
  * Defaults to a dry run (prints the plan, no writes) - pass --apply to actually merge/delete.
- * Matches this project's convention of real writes needing an explicit, deliberate step rather
- * than being a silent side effect of routine ingestion.
  */
 async function main() {
   const apply = process.argv.includes("--apply");
@@ -25,6 +24,12 @@ async function main() {
     for (const s of result.skippedFollowed) {
       console.log(`  ${s.orphanId}: ${s.reason}`);
     }
+  }
+
+  if (result.skippedConcurrent.length > 0) {
+    console.log(
+      `\n${result.skippedConcurrent.length} skipped (row deleted by a concurrent process mid-run - safe, next run picks up anything real)`
+    );
   }
 
   if (!apply && result.merged.length > 0) {
