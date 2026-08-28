@@ -6,6 +6,7 @@ import {
   boolean,
   doublePrecision,
   integer,
+  real,
   bigint,
   uniqueIndex,
   index,
@@ -112,8 +113,10 @@ export const events = pgTable(
     // below, since only the home school's feed reliably has this. Null means "not yet played
     // or result not available from this source", not "0-0" - never defaulted to 0. See
     // CLAUDE.md Section 0.13/61 for the feasibility research this was built on.
-    homeScore: integer("home_score"),
-    awayScore: integer("away_score"),
+    // `real`, not `integer`: swimming & diving dual meets score in half points (a real 86.5-183.5
+    // Amherst meet failed ingestion 12 consecutive times against an integer column - Section 70).
+    homeScore: real("home_score"),
+    awayScore: real("away_score"),
     boxscoreUrl: text("boxscore_url"),
     // Generated once, lazily, on first real page view of a final game (Section 63) - never
     // regenerated once set, so this is a cache, not a live field. Null means "not yet

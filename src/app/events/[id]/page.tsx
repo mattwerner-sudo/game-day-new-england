@@ -228,8 +228,12 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     <div className="min-h-screen bg-zinc-50 dark:bg-black">
       <script
         type="application/ld+json"
+        // JSON.stringify does NOT escape "<", so a "</script>" inside any field would break out
+        // of this tag into live HTML - and every name here (schools, venues, event names) comes
+        // from ~100 third-party feeds. The < escape is valid JSON for "<", so parsers and
+        // crawlers read it identically while the browser never sees a closing tag. (Section 70.)
         // eslint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(event)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(event)).replace(/</g, "\\u003c") }}
       />
       <main className="mx-auto max-w-xl px-4 py-10">
         <Link

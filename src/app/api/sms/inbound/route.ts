@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { validateRequest } from "twilio";
 import { findUserBySmsPhone, setSmsConsent, unsubscribeFromSms, logConsentEvent } from "@/fans/queries";
 import { normalizeUsPhone } from "@/fans/phone";
 
@@ -17,6 +18,26 @@ const START_WORDS = new Set(["start", "yes", "unstop"]);
  */
 export async function POST(request: Request): Promise<Response> {
   const formData = await request.formData();
+
+  // Verify the request actually came from Twilio (X-Twilio-Signature, HMAC over the exact
+  // public URL + sorted form params with the account's auth token). Without this, anyone who
+  // finds the URL can POST a forged From/Body and flip a user's SMS consent state - including
+  // fabricating an opt-IN, which is a TCPA problem, not just an annoyance (Section 70 audit
+  // finding). Gated on TWILIO_AUTH_TOKEN being set, same env-var convention as sms/send.ts's
+  // dry-run mode - with no Twilio account configured there's no real traffic to spoof and local
+  // dev testing keeps working.
+  if (process.env.TWILIO_AUTH_TOKEN) {
+    const signature = request.headers.get("x-twilio-signature") ?? "";
+    const url = `${process.env.NEXT_PUBLIC_BASE_URL ?? ""}/api/sms/inbound`;
+    const params: Record<string, string> = {};
+    formData.forEach((value, key) => {
+      params[key] = String(value);
+    });
+    if (!validateRequest(process.env.TWILIO_AUTH_TOKEN, signature, url, params)) {
+      return new NextResponse("Invalid signature", { status: 403 });
+    }
+  }
+
   const from = String(formData.get("From") ?? "");
   const body = String(formData.get("Body") ?? "").trim().toLowerCase();
 
