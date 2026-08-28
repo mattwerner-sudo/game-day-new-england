@@ -4663,3 +4663,82 @@ so it had to be fixed before automating: vanished rows are now skipped and repor
 clean against Neon (0 pairs), the new route returns correct JSON locally with the dev-mode
 CRON_SECRET warning firing, full suite 142/142, and the deployed route confirmed rejecting
 unauthenticated requests in production. (`7561ace`)
+
+## 70. Session log: 2026-08-28 (continued) — full audit: security, data integrity, performance,
+ops. Four real defects found and fixed, one cleanup handed to the founder.
+
+Founder asked for a full audit. Run systematically across six lanes, evidence-first (live
+queries against Neon, real production request timings, actual package/route inspection - not
+checklist theater). Baselines were clean going in: tsc, 142/142 tests, clean tree.
+
+**Security findings (both fixed, `0afe7df`):**
+1. **JSON-LD injection sink** (`events/[id]/page.tsx`): the SportsEvent structured-data block
+   rendered `JSON.stringify(...)` into a `<script type="application/ld+json">` via
+   `dangerouslySetInnerHTML` - and `JSON.stringify` does NOT escape `<`, so a `</script>` inside
+   any school/venue/event name would break out of the tag into live HTML. Every one of those
+   fields comes from ~100 third-party athletics feeds. Fixed with the standard
+   `.replace(/</g, "\\u003c")` - valid JSON, parses back byte-identical (proven with a real
+   `</script><script>alert(1)` payload round-trip, not assumed), browser can never see a
+   closing tag.
+2. **SMS inbound webhook accepted unsigned requests** (`api/sms/inbound`): anyone who found the
+   URL could POST a forged `From`/`Body` and flip a real user's SMS consent - STOP is an
+   annoyance, but a forged START **fabricates a TCPA consent record with a real timestamp**,
+   which is a legal-exposure problem, not a nuisance. Now validates `X-Twilio-Signature` via the
+   already-installed twilio SDK's `validateRequest`, gated on `TWILIO_AUTH_TOKEN` being set
+   (same env-var convention as sms/send.ts's dry-run - nothing to spoof until a real Twilio
+   account exists, and local dev keeps working).
+3. Checked and clean: no other `dangerouslySetInnerHTML`, no eval/Function, no raw-`sql`
+   injection surfaces outside parameterized helpers, no hardcoded secrets anywhere in
+   src/scripts/chrome-extension, all four mutation routes properly gated (session, manage-token,
+   CRON_SECRET x2), MCP/v1 routes are read-only by design with the firewall rate limit live.
+
+**Data-integrity findings (live Neon queries):**
+1. Clean: zero dangling FK refs, zero dedupe collisions, zero invisible null-venue upcoming
+   rows, zero `final` rows missing scores, zero leftover test accounts (users=0), reconcile
+   still converged at 0 pairs.
+2. **Real bug - Amherst's two swimming feeds had failed 12 consecutive ingests**, surfaced by
+   `feed_health` doing exactly its job: swimming & diving duals score in half points (a real
+   86.5-183.5 meet), and `events.home_score`/`away_score` were `integer` columns, so every
+   upsert of a swim result threw. Section 61's score capture never hit this because the sports
+   it was verified against (baseball/basketball) score in integers. **Fixed: columns widened to
+   `real`** (migration `0019_black_vivisector.sql`, pure type-widen, applied to local + Neon) -
+   heals automatically on the next ingest cron.
+3. **65 "ghost" rows still carry the pre-gender dedupe-key format** (3 segments), all created
+   Aug 5-11 - before Section 35/37's fix deployed - and each now has a provable 4-segment twin
+   (same datetime+home+away, the twin's key literally extends the ghost's by `|gender`). They
+   render as visible duplicates (the same UMass-at-Harvard game listed twice on the homepage).
+   Section 35's cleanup was right to leave them then (no confirmed replacement at that time);
+   replacements arrived in later ingests, and nothing creates 3-segment keys anymore, so this is
+   a bounded one-time backlog. **New `scripts/cleanup-ghost-keys.ts`** (dry-run default,
+   twin-confirmed-only, follows/alerts-guarded like reconcile; dry run stable at 65 across two
+   runs) - **the `--apply` bulk delete is the founder's to run**, same classifier boundary as
+   Sections 44/53/69.
+4. False alarm, verified rather than "fixed": 11 events with scores over 250 are all women's
+   bowling - real pinfall totals (674-4720), not corruption.
+5. Noted, known limitation (Section 61), not new: ~20,775 past-dated events still say
+   "scheduled" vs 1,544 "final" - score capture only covers SIDEARM schedule pages and feeds
+   age out; past games are mostly invisible to the forward-only UI.
+
+**Performance** (real production timings): homepage ~0.9s/549KB, event page ~0.5s/16KB, API week
+view ~0.6s/234KB - all fine. Watch item, not a defect: the month view is 1.15MB of
+server-rendered HTML (~3K games in one page) and grows with coverage - pagination is the
+eventual fix, not needed today.
+
+**Dependencies**: `npm audit fix` applied - the high-severity nanoid advisory is resolved. The
+4 remaining moderates are an old esbuild inside drizzle-kit's own tool tree (dev-only, never in
+the production runtime); the offered "fix" is a breaking drizzle-kit DOWNgrade, so declined -
+the real path is a deliberate drizzle-kit upgrade someday, not an audit-driven panic move.
+
+**Ops/env** (via `vercel env ls`): production has exactly the 6 vars known to be set
+(DATABASE_URL, RESEND_API_KEY, CRON_SECRET, BETTER_AUTH_SECRET, NEXT_PUBLIC_BASE_URL,
+NEXT_PUBLIC_VEMETRIC_TOKEN) - the standing founder list is unchanged and simply confirmed:
+ADMIN_EMAIL (means /admin currently 404s in production), ANTHROPIC_API_KEY (recaps inert),
+TWILIO_* (SMS dry-run; also gates the new webhook signature check), GOOGLE_* (no Google
+sign-in), MAILING_ADDRESS/LEGAL_ENTITY_NAME (placeholders visible on the live privacy page),
+plus the Vemetric-side 401 (Section 69) still open with Vemetric support being the next step.
+
+**Verified**: tsc + 142/142 throughout, migration eyeballed then applied to both DBs, JSON-LD
+fix proven with a live payload round-trip, dev-server render of a real event page confirmed
+valid ld+json output. **Founder actions from this audit**: run
+`export DATABASE_URL=... && npx tsx scripts/cleanup-ghost-keys.ts --apply` (65 twin-confirmed
+ghost deletes), and the standing env-var list above whenever ready.
