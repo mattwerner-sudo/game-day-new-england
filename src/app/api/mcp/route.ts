@@ -7,6 +7,7 @@ import {
   DateRange,
   EventFilters,
   NE_STATES,
+  NE_TIME_ZONE,
   parseDateParam,
 } from "@/db/queries";
 import { toPublicEvent, toPublicEventDetail, PublicEvent } from "@/lib/publicEvent";
@@ -38,6 +39,7 @@ function summarizeEvents(events: PublicEvent[]): string {
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
+      timeZone: NE_TIME_ZONE,
     });
     const title =
       e.type === "special_event"

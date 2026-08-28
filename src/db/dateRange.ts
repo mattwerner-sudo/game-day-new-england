@@ -11,6 +11,14 @@
 // value, and doubles as the canonical clean list for the State dropdown.
 export const NE_STATES = ["CT", "ME", "MA", "NH", "RI", "VT"] as const;
 
+// Every date boundary and displayed time in this product is anchored to Eastern time, the one
+// time zone all six NE states share - NOT the server's local zone. Vercel's servers run in UTC,
+// which shipped a real bug: a 6:00 PM ET kickoff (stored correctly as 22:00 UTC) rendered as
+// "10:00 PM" in production, evening games grouped under the next day's heading, and the "Today"
+// view rolled over at 8 PM ET. Local dev never caught it because dev machines here run in ET,
+// where server-local happens to equal Eastern.
+export const NE_TIME_ZONE = "America/New_York";
+
 export const DATE_RANGES = ["today", "weekend", "week", "month", "season"] as const;
 export type DateRange = (typeof DATE_RANGES)[number];
 
@@ -18,36 +26,75 @@ export function isDateRange(value: string): value is DateRange {
   return (DATE_RANGES as readonly string[]).includes(value);
 }
 
-/** Upcoming Friday 00:00 through Monday 00:00 (Fri/Sat/Sun inclusive), in server local time. */
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const ET_PARTS_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: NE_TIME_ZONE,
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  weekday: "short",
+});
+
+/** The Eastern-time calendar date (and weekday, 0=Sun) that a given instant falls on. */
+function etParts(at: Date): { year: number; month: number; day: number; weekday: number } {
+  const parts = ET_PARTS_FMT.formatToParts(at);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return {
+    year: Number(get("year")),
+    month: Number(get("month")),
+    day: Number(get("day")),
+    weekday: WEEKDAYS.indexOf(get("weekday")),
+  };
+}
+
+const ET_OFFSET_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: NE_TIME_ZONE,
+  timeZoneName: "longOffset",
+});
+
+/**
+ * The UTC instant of Eastern-time midnight on the given calendar date (04:00 or 05:00 UTC
+ * depending on DST). Out-of-range month/day values normalize the way Date.UTC does, so callers
+ * can say (year, month, day + 7) freely. The offset is probed at 05:00 UTC - always between
+ * midnight and 1 AM ET on the target date, so it reads the offset midnight itself uses. DST
+ * transitions happen at 2 AM ET, AFTER midnight: on fall-back day (first Sunday of November)
+ * midnight is still EDT, which a later probe (e.g. noon) would get wrong - caught by the
+ * existing October month-window test, not hypothesized.
+ */
+function etMidnight(year: number, month: number, day: number): Date {
+  const probe = new Date(Date.UTC(year, month - 1, day, 5));
+  const tzName =
+    ET_OFFSET_FMT.formatToParts(probe).find((p) => p.type === "timeZoneName")?.value ?? "GMT-05:00";
+  const match = tzName.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+  const offsetMinutes = match
+    ? (match[1] === "-" ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3] ?? 0))
+    : -300;
+  return new Date(Date.UTC(year, month - 1, day) - offsetMinutes * 60_000);
+}
+
+/** Upcoming Friday 00:00 through Monday 00:00 (Fri/Sat/Sun inclusive), in Eastern time. */
 function getWeekendWindow(now: Date): { start: Date; end: Date } {
-  const day = now.getDay(); // 0=Sun, 5=Fri, 6=Sat
-  const daysUntilFriday = (5 - day + 7) % 7;
-  const isWeekendNow = day === 5 || day === 6 || day === 0;
+  const { year, month, day, weekday } = etParts(now);
+  const daysUntilFriday = (5 - weekday + 7) % 7;
+  const isWeekendNow = weekday === 5 || weekday === 6 || weekday === 0;
 
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  if (!isWeekendNow) {
-    start.setDate(start.getDate() + daysUntilFriday);
-  } else if (day === 0) {
-    // Sunday: weekend started this past Friday
-    start.setDate(start.getDate() - 2);
-  } else if (day === 6) {
-    start.setDate(start.getDate() - 1);
-  }
+  // Sunday: the weekend started this past Friday; Saturday: yesterday; Friday: today.
+  const startDelta = !isWeekendNow ? daysUntilFriday : weekday === 0 ? -2 : weekday === 6 ? -1 : 0;
 
-  const end = new Date(start);
-  end.setDate(end.getDate() + 3); // Fri+3 = Monday 00:00
-
-  return { start, end };
+  return {
+    start: etMidnight(year, month, day + startDelta),
+    end: etMidnight(year, month, day + startDelta + 3), // Fri+3 = Monday 00:00
+  };
 }
 
 export function getRangeWindow(range: DateRange, now = new Date()): { start: Date; end: Date } {
   if (range === "weekend") return getWeekendWindow(now);
 
+  const { year, month, day } = etParts(now);
+
   if (range === "month") {
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    return { start, end };
+    return { start: etMidnight(year, month, 1), end: etMidnight(year, month + 1, 1) };
   }
 
   // Not a homepage-toggleable range (no button for it) - used by the school/league SEO pages
@@ -55,32 +102,40 @@ export function getRangeWindow(range: DateRange, now = new Date()): { start: Dat
   // visitor would need to already know to widen. 150 days comfortably covers one varsity season
   // (fall: Aug-Nov, ~120 days) without reaching all the way into the next one.
   if (range === "season") {
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 150);
-    return { start, end };
+    return { start: etMidnight(year, month, day), end: etMidnight(year, month, day + 150) };
   }
 
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + (range === "today" ? 1 : 7));
-
-  return { start, end };
+  return {
+    start: etMidnight(year, month, day),
+    end: etMidnight(year, month, day + (range === "today" ? 1 : 7)),
+  };
 }
 
-/** Parse a "YYYY-MM-DD" search-param value into a local-time Date, or undefined if invalid. */
+/**
+ * The Eastern-time-midnight instant of the first of the month `deltaMonths` away from the
+ * ET month that `at` falls in - backs the homepage month view's prev/next navigation, which
+ * previously did this math in server-local time (off by one month for a few hours around
+ * month boundaries on a UTC server).
+ */
+export function monthStartEt(at: Date, deltaMonths = 0): Date {
+  const { year, month } = etParts(at);
+  return etMidnight(year, month + deltaMonths, 1);
+}
+
+/** Parse a "YYYY-MM-DD" search-param value into the ET-midnight instant of that calendar date,
+ * or undefined if invalid (including real-calendar validity - "2026-02-30" round-trip fails). */
 export function parseDateParam(value: string | undefined): Date | undefined {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
+  const [y, m, d] = value.split("-").map(Number);
+  const instant = etMidnight(y, m, d);
+  const roundTrip = etParts(instant);
+  if (roundTrip.year !== y || roundTrip.month !== m || roundTrip.day !== d) return undefined;
+  return instant;
 }
 
-/** "YYYY-MM-DD" for use in <input type="date"> and query params, in local time. */
+/** "YYYY-MM-DD" of the Eastern-time calendar date the instant falls on - for use in
+ * <input type="date"> values and query params. */
 export function toDateParam(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  const { year, month, day } = etParts(date);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }

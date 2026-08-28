@@ -1,4 +1,4 @@
-import { WeekendEvent } from "@/db/queries";
+import { WeekendEvent, NE_TIME_ZONE } from "@/db/queries";
 
 // Founder-supplied CAN-SPAM mailing address - same bucket as the Resend account itself
 // (see CLAUDE.md): a real physical address is required in every marketing/alert email.
@@ -71,6 +71,7 @@ export function digestEmail(
         day: "numeric",
         hour: "numeric",
         minute: "2-digit",
+        timeZone: NE_TIME_ZONE,
       });
       return `<li>${when} — ${matchup} (${e.sport})</li>`;
     })

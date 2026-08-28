@@ -4,10 +4,12 @@ import {
   getFilterOptions,
   getRangeWindow,
   isDateRange,
+  monthStartEt,
   parseDateParam,
   toDateParam,
   DateRange,
   EventFilters,
+  NE_TIME_ZONE,
 } from "@/db/queries";
 import { EventList } from "@/components/EventList";
 import { formatSport, formatDay, eventTitle } from "@/lib/format";
@@ -98,12 +100,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   const nextMatch =
     events.length === 0 && hasFilters ? (await getFilteredEvents("season", filters)).at(0) ?? null : null;
 
-  const prevMonth = new Date(start.getFullYear(), start.getMonth() - 1, 1);
-  const nextMonth = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+  const prevMonth = monthStartEt(start, -1);
+  const nextMonth = monthStartEt(start, 1);
 
   const title =
     range === "month"
-      ? start.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+      ? start.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: NE_TIME_ZONE })
       : RANGE_LABELS[range];
 
   return (
@@ -139,10 +141,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             {title}
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            {start.toLocaleDateString("en-US", { month: "short", day: "numeric" })} –{" "}
+            {start.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: NE_TIME_ZONE })} –{" "}
             {new Date(end.getTime() - 1).toLocaleDateString("en-US", {
               month: "short",
               day: "numeric",
+              timeZone: NE_TIME_ZONE,
             })}{" "}
             · {events.length} game{events.length === 1 ? "" : "s"}
             {hasFilters
@@ -196,13 +199,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
                 href={`/?range=month&date=${toDateParam(prevMonth)}`}
                 className="font-medium text-orange-600 hover:underline dark:text-orange-400"
               >
-                ← {prevMonth.toLocaleDateString("en-US", { month: "long" })}
+                ← {prevMonth.toLocaleDateString("en-US", { month: "long", timeZone: NE_TIME_ZONE })}
               </Link>
               <Link
                 href={`/?range=month&date=${toDateParam(nextMonth)}`}
                 className="font-medium text-orange-600 hover:underline dark:text-orange-400"
               >
-                {nextMonth.toLocaleDateString("en-US", { month: "long" })} →
+                {nextMonth.toLocaleDateString("en-US", { month: "long", timeZone: NE_TIME_ZONE })} →
               </Link>
             </div>
           )}

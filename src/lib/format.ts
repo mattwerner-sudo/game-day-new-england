@@ -1,4 +1,5 @@
-import { WeekendEvent } from "@/db/queries";
+import type { WeekendEvent } from "@/db/queries";
+import { NE_TIME_ZONE } from "@/db/dateRange";
 
 export function formatGender(gender: string): string {
   if (gender === "mens") return "Men's";
@@ -13,16 +14,24 @@ export function formatSport(sport: string): string {
     .join(" ");
 }
 
+// timeZone is always Eastern, never server-local: Vercel runs in UTC, which rendered a 6 PM ET
+// kickoff as "10:00 PM" and grouped evening games under the next day's heading (real reported
+// bug - see NE_TIME_ZONE's own comment in dateRange.ts).
 export function formatDay(date: Date): string {
   return date.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
+    timeZone: NE_TIME_ZONE,
   });
 }
 
 export function formatTime(date: Date): string {
-  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: NE_TIME_ZONE,
+  });
 }
 
 /**

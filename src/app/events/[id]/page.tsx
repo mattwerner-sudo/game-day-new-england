@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { getEventById, saveRecap, EventDetail, WeekendEvent } from "@/db/queries";
+import { getEventById, saveRecap, EventDetail, WeekendEvent, NE_TIME_ZONE } from "@/db/queries";
 import { formatGender, formatSport, formatLocation, formatParticipants, eventTitle } from "@/lib/format";
 import { resolveEmbed, resolveTicketEmbed, resolveNecFrontRowEmbed } from "@/lib/embed";
 import { generateRecap } from "@/lib/recap";
@@ -63,6 +63,7 @@ function description(event: WeekendEvent): string {
     month: "long",
     day: "numeric",
     year: "numeric",
+    timeZone: NE_TIME_ZONE,
   });
   return `${formatGender(event.gender)} ${formatSport(event.sport)} - ${when} at ${formatLocation(event)}.`;
 }
@@ -310,9 +311,14 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             month: "long",
             day: "numeric",
             year: "numeric",
+            timeZone: NE_TIME_ZONE,
           })}{" "}
           ·{" "}
-          {event.startDatetime.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+          {event.startDatetime.toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone: NE_TIME_ZONE,
+          })}
         </p>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           {formatLocation(event)}

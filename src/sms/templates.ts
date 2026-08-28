@@ -1,4 +1,4 @@
-import { WeekendEvent } from "@/db/queries";
+import { WeekendEvent, NE_TIME_ZONE } from "@/db/queries";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 
@@ -36,6 +36,7 @@ export function digestSms(schoolNames: string[], events: WeekendEvent[], manageT
       weekday: "short",
       hour: "numeric",
       minute: "2-digit",
+      timeZone: NE_TIME_ZONE,
     });
     return `${when}: ${matchup}`;
   });

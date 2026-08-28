@@ -103,3 +103,43 @@ describe("toDateParam", () => {
     expect(toDateParam(parseDateParam(original)!)).toBe(original);
   });
 });
+
+// Regression guards for the production timezone bug (CLAUDE.md Section 69): a 6:00 PM ET
+// kickoff, stored correctly as 22:00 UTC, rendered as "10:00 PM" on Vercel because every
+// boundary/format used server-local time - UTC in production, ET on dev machines, so local
+// verification never caught it. Unlike the tests above (written in machine-local time, valid
+// on an ET machine), these pin exact UTC instants so they fail on ANY machine if the
+// Eastern-time anchoring ever regresses.
+describe("Eastern-time anchoring (server-timezone independence)", () => {
+  it("keeps a Friday-10PM-ET game on Friday's calendar date", () => {
+    // 2026-08-29T02:00Z is 10:00 PM ET on Friday Aug 28 - a UTC server calls this Saturday.
+    expect(toDateParam(new Date("2026-08-29T02:00:00Z"))).toBe("2026-08-28");
+  });
+
+  it("starts 'today' at ET midnight (04:00 UTC in August), not UTC midnight", () => {
+    const { start, end } = getRangeWindow("today", new Date("2026-08-28T23:30:00Z"));
+    expect(start.toISOString()).toBe("2026-08-28T04:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-08-29T04:00:00.000Z");
+  });
+
+  it("includes the real URI-at-Merrimack 6PM-ET kickoff (22:00Z) in that ET day", () => {
+    const kickoff = new Date("2026-08-28T22:00:00.000Z");
+    const { start, end } = getRangeWindow("today", new Date("2026-08-28T23:30:00Z"));
+    expect(kickoff >= start && kickoff < end).toBe(true);
+  });
+
+  it("uses the EST offset (05:00 UTC midnight) in winter", () => {
+    const { start } = getRangeWindow("today", new Date("2026-01-15T12:00:00Z"));
+    expect(start.toISOString()).toBe("2026-01-15T05:00:00.000Z");
+  });
+
+  it("anchors parseDateParam to ET midnight, not server-local midnight", () => {
+    expect(parseDateParam("2026-08-28")!.toISOString()).toBe("2026-08-28T04:00:00.000Z");
+    expect(parseDateParam("2026-01-15")!.toISOString()).toBe("2026-01-15T05:00:00.000Z");
+  });
+
+  it("rejects impossible calendar dates instead of normalizing them", () => {
+    expect(parseDateParam("2026-02-30")).toBeUndefined();
+    expect(parseDateParam("2026-13-01")).toBeUndefined();
+  });
+});
