@@ -4641,3 +4641,25 @@ of drifting until someone notices - real follow-up work, not done this session.
 lesson still respected). Standing founder items unchanged: Vemetric 401, `ADMIN_EMAIL`,
 `ANTHROPIC_API_KEY`, Resend domain, Twilio 10DLC, Google OAuth, Chrome Web Store + MCP directory
 submissions.
+
+**Follow-up, same day - the standing recommendation above is now closed: reconciliation runs
+nightly.** Founder ran the 293-pair `--apply` themselves (converged - a fresh dry run confirms 0
+pairs remaining), then asked for the cron integration. New `/api/cron/reconcile` (11:00 UTC
+daily, an hour after the 10:00 ingest; two daily crons is exactly Vercel Hobby's documented
+limit) applies the same `reconcileOrphanedOpponents()` the CLI script uses, behind the same
+CRON_SECRET gate as the ingest route, with `?dryRun=1` for verification. **Deliberately a
+separate route, not a step appended to `/api/cron/ingest`**: that route's own documented failure
+mode (Section 40) is being cut off by `maxDuration` partway through the ~100-school loop, so any
+code after the loop might never execute - a separately-scheduled route always fires.
+`scripts/reconcile.ts` stays for immediate manual runs after onboarding a school.
+
+**A real crash was found and fixed while building this, not hypothesized**: the first
+post-apply dry run died with `Cannot read properties of undefined (reading 'ticketUrl')` -
+reconcile's per-pair re-fetch assumed both rows still existed, and the dry run had raced the
+founder's still-running `--apply` (its bulk snapshot included rows the concurrent process
+deleted mid-loop). Exactly the overlap a nightly job will eventually have with the ingest cron,
+so it had to be fixed before automating: vanished rows are now skipped and reported
+(`skippedConcurrent` on `ReconcileResult`) instead of crashing the whole run. Verified: dry run
+clean against Neon (0 pairs), the new route returns correct JSON locally with the dev-mode
+CRON_SECRET warning firing, full suite 142/142, and the deployed route confirmed rejecting
+unauthenticated requests in production. (`7561ace`)
