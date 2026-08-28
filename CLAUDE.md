@@ -4580,3 +4580,64 @@ the other) - `mcp-directory-submission/ANTHROPIC_SUBMISSION.md` stays ready to u
 decision is made, nothing about the packet goes stale in the meantime. The OpenAI path has no
 equivalent plan-tier gate found so far - only needs a developer account and the domain-
 verification token.
+
+## 69. Session log: 2026-08-28 — founder-reported timezone bug (audit: accuracy/performance/
+reliability)
+
+**Founder reported URI at Merrimack football showing "10:00 PM" for what is really a 6:00 PM
+kickoff.** Root-caused in minutes because the arithmetic gives it away: 6 PM ET is exactly
+22:00 UTC. The stored data was verified correct first (`startDatetime: 2026-08-28T22:00:00Z`
+via the live API - ingestion was never wrong); the bug was that **every date boundary and
+display format used server-local time, and Vercel's servers run in UTC.** Local dev machines
+here run in Eastern time, where server-local happens to equal the right answer - which is why
+every browser verification across 68 prior sections never caught it. Full blast radius, all
+confirmed live before fixing: times rendered 4-5 hours late on every server-rendered surface
+(homepage/school/league lists, event pages, meta descriptions), evening games grouped under the
+next day's heading (formatDay in UTC), the "Today" view rolling over at 8 PM ET, month prev/next
+navigation off by a month near boundaries, and the same bug freshly copied into Section 68's MCP
+tool summaries. ICS export was already correct (emits UTC with `Z`; calendar clients localize) -
+which is why "Add to Calendar" showed the right time while the page showing it didn't. The
+Chrome extension popup formats client-side in the user's own browser zone - also fine.
+
+**Fix: everything is now anchored to `America/New_York` (`NE_TIME_ZONE`, `src/db/dateRange.ts`),
+the one zone all six NE states share - never the server's zone.** Range windows derive the ET
+calendar date via `Intl.DateTimeFormat.formatToParts`, and a new `etMidnight()` converts an ET
+calendar date to its true UTC instant by probing the UTC offset at 05:00Z (between midnight and
+1 AM ET). **A real DST edge was caught by the existing test suite, not hypothesized**: an earlier
+draft probed the offset at noon, and the October month-window test failed because Nov 1 2026 is
+fall-back day - DST ends at 2 AM, so *midnight* that day is still EDT (04:00Z), which the noon
+probe got wrong. `parseDateParam`/`toDateParam` are ET-anchored too (and `parseDateParam` now
+rejects impossible dates like `2026-02-30` via round-trip instead of silently normalizing).
+Every server-side `toLocale*` call now passes `timeZone` (verified exhaustively by grep, not
+memory: shared `formatDay`/`formatTime`, event page, homepage labels + `monthStartEt()` for
+month nav, email/SMS digests, MCP summaries). **6 new machine-timezone-independent regression
+tests** pin exact UTC instants - including the literal reported game - so they fail on ANY
+machine if this regresses, unlike the older tests (written in machine-local time, only valid on
+an ET machine). Deployed and verified against production: the exact reported event page now
+renders "6:00 PM" and appears on the Today view. (`d414d82`)
+
+**Second accuracy finding, quantified live: 496 upcoming games (30-day window) sit at exactly
+ET midnight** - feeds publish games before the kickoff time is announced, and the app rendered
+them as a literal "12:00 AM" start at the top of each day. Confirmed real, not assumed:
+"Merrimack at Boston University" appeared at both 12:00 AM and 4:00 PM - the midnight row is the
+TBD entry. New `isTimeTba()` (exact-ET-midnight check); `formatTime()` renders "Time TBA", the
+event page routes through it, digests/MCP drop the time portion. A test confirms 8 PM ET
+(midnight UTC) is NOT flagged. (`4277360`)
+
+**Third accuracy finding: 293 duplicate game pairs have re-accumulated on Neon since Section
+53's reconciliation converged to 0** - the daily ingest cron keeps creating name-variant orphans
+("Holy Cross at URI" twice with differently-spelled venues, etc.) and nothing runs
+`scripts/reconcile.ts` automatically; Section 53's own "run after onboarding any school" advice
+doesn't cover cron-driven drift. Dry run executed twice (293 both times - the stability check
+Section 53's 38-vs-697 incident taught). **`--apply` was blocked by the auto-mode safety
+classifier** (a bulk production delete - same pattern as Sections 44/53); the founder needs to
+run `export DATABASE_URL=... && npx tsx scripts/reconcile.ts --apply` themselves. **Standing
+recommendation: fold reconciliation into the ingestion cron** so this class self-heals instead
+of drifting until someone notices - real follow-up work, not done this session.
+
+**Rest of the audit came back clean**: `dedupe_key` and all hot-path columns indexed (Section
+36's work holding), ICS correct, no unindexed FK joins, feed-health tracking in place,
+`getFilterOptions` cached / `getFilteredEvents` deliberately uncached (Section 42's 2MB-limit
+lesson still respected). Standing founder items unchanged: Vemetric 401, `ADMIN_EMAIL`,
+`ANTHROPIC_API_KEY`, Resend domain, Twilio 10DLC, Google OAuth, Chrome Web Store + MCP directory
+submissions.
