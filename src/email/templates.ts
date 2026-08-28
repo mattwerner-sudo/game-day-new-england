@@ -1,4 +1,4 @@
-import { WeekendEvent, NE_TIME_ZONE } from "@/db/queries";
+import { WeekendEvent, NE_TIME_ZONE, isTimeTba } from "@/db/queries";
 
 // Founder-supplied CAN-SPAM mailing address - same bucket as the Resend account itself
 // (see CLAUDE.md): a real physical address is required in every marketing/alert email.
@@ -69,8 +69,9 @@ export function digestEmail(
         weekday: "short",
         month: "short",
         day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
+        // Exactly-ET-midnight means the feed never published a kickoff time (see isTimeTba) -
+        // show the date alone rather than a fabricated "12:00 AM".
+        ...(isTimeTba(e.startDatetime) ? {} : { hour: "numeric" as const, minute: "2-digit" as const }),
         timeZone: NE_TIME_ZONE,
       });
       return `<li>${when} — ${matchup} (${e.sport})</li>`;

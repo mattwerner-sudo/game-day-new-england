@@ -139,3 +139,23 @@ export function toDateParam(date: Date): string {
   const { year, month, day } = etParts(date);
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+
+const ET_TIME_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: NE_TIME_ZONE,
+  hour12: false,
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/**
+ * A start time of exactly Eastern-time midnight means the feed published the game with no
+ * announced kickoff time, not a real 12:00 AM start - confirmed against live data (496 upcoming
+ * games sat at exact ET midnight in one 30-day window, including a "Merrimack at Boston
+ * University 12:00 AM" whose real duplicate row showed the actual 4:00 PM time). Callers show
+ * "Time TBA" instead of fabricating a midnight kickoff. Some ICU versions render midnight as
+ * "24:00" under hour12:false, so both spellings are checked.
+ */
+export function isTimeTba(at: Date): boolean {
+  const hhmm = ET_TIME_FMT.format(at);
+  return hhmm === "00:00" || hhmm === "24:00";
+}

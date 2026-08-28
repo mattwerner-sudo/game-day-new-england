@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getEventById, saveRecap, EventDetail, WeekendEvent, NE_TIME_ZONE } from "@/db/queries";
-import { formatGender, formatSport, formatLocation, formatParticipants, eventTitle } from "@/lib/format";
+import { formatGender, formatSport, formatTime, formatLocation, formatParticipants, eventTitle } from "@/lib/format";
 import { resolveEmbed, resolveTicketEmbed, resolveNecFrontRowEmbed } from "@/lib/embed";
 import { generateRecap } from "@/lib/recap";
 import { SchoolLogo } from "@/components/SchoolLogo";
@@ -313,12 +313,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             year: "numeric",
             timeZone: NE_TIME_ZONE,
           })}{" "}
-          ·{" "}
-          {event.startDatetime.toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit",
-            timeZone: NE_TIME_ZONE,
-          })}
+          · {formatTime(event.startDatetime)}
         </p>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           {formatLocation(event)}

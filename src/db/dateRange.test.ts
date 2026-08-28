@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getRangeWindow, isDateRange, parseDateParam, toDateParam } from "./dateRange";
+import { getRangeWindow, isDateRange, isTimeTba, parseDateParam, toDateParam } from "./dateRange";
 
 describe("isDateRange", () => {
   it("accepts the five known ranges", () => {
@@ -141,5 +141,17 @@ describe("Eastern-time anchoring (server-timezone independence)", () => {
   it("rejects impossible calendar dates instead of normalizing them", () => {
     expect(parseDateParam("2026-02-30")).toBeUndefined();
     expect(parseDateParam("2026-13-01")).toBeUndefined();
+  });
+});
+
+describe("isTimeTba", () => {
+  it("flags exactly-ET-midnight starts (04:00Z in EDT, 05:00Z in EST)", () => {
+    expect(isTimeTba(new Date("2026-08-29T04:00:00Z"))).toBe(true);
+    expect(isTimeTba(new Date("2026-01-15T05:00:00Z"))).toBe(true);
+  });
+
+  it("does not flag real kickoff times, including UTC midnight (8 PM ET)", () => {
+    expect(isTimeTba(new Date("2026-08-28T22:00:00Z"))).toBe(false); // the real 6 PM ET kickoff
+    expect(isTimeTba(new Date("2026-08-29T00:00:00Z"))).toBe(false); // 8 PM ET, NOT TBA
   });
 });

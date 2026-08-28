@@ -1,5 +1,5 @@
 import type { WeekendEvent } from "@/db/queries";
-import { NE_TIME_ZONE } from "@/db/dateRange";
+import { NE_TIME_ZONE, isTimeTba } from "@/db/dateRange";
 
 export function formatGender(gender: string): string {
   if (gender === "mens") return "Men's";
@@ -27,6 +27,7 @@ export function formatDay(date: Date): string {
 }
 
 export function formatTime(date: Date): string {
+  if (isTimeTba(date)) return "Time TBA";
   return date.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",

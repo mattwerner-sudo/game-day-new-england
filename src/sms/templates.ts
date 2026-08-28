@@ -1,4 +1,4 @@
-import { WeekendEvent, NE_TIME_ZONE } from "@/db/queries";
+import { WeekendEvent, NE_TIME_ZONE, isTimeTba } from "@/db/queries";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 
@@ -34,8 +34,8 @@ export function digestSms(schoolNames: string[], events: WeekendEvent[], manageT
       (e.isExhibition ? " (Exh)" : "");
     const when = e.startDatetime.toLocaleString("en-US", {
       weekday: "short",
-      hour: "numeric",
-      minute: "2-digit",
+      // Exactly-ET-midnight = no published kickoff time (isTimeTba) - weekday alone, not "12:00 AM".
+      ...(isTimeTba(e.startDatetime) ? {} : { hour: "numeric" as const, minute: "2-digit" as const }),
       timeZone: NE_TIME_ZONE,
     });
     return `${when}: ${matchup}`;

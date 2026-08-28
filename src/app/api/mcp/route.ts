@@ -8,6 +8,7 @@ import {
   EventFilters,
   NE_STATES,
   NE_TIME_ZONE,
+  isTimeTba,
   parseDateParam,
 } from "@/db/queries";
 import { toPublicEvent, toPublicEventDetail, PublicEvent } from "@/lib/publicEvent";
@@ -33,12 +34,13 @@ const READ_ONLY_ANNOTATIONS = {
 function summarizeEvents(events: PublicEvent[]): string {
   if (events.length === 0) return "No matching games found.";
   const lines = events.slice(0, 20).map((e) => {
-    const when = new Date(e.startDatetime).toLocaleString("en-US", {
+    const start = new Date(e.startDatetime);
+    const when = start.toLocaleString("en-US", {
       weekday: "short",
       month: "short",
       day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
+      // Exactly-ET-midnight = no published kickoff time (isTimeTba) - date alone, not "12:00 AM".
+      ...(isTimeTba(start) ? {} : { hour: "numeric" as const, minute: "2-digit" as const }),
       timeZone: NE_TIME_ZONE,
     });
     const title =
