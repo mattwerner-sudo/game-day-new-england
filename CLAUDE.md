@@ -4742,3 +4742,27 @@ fix proven with a live payload round-trip, dev-server render of a real event pag
 valid ld+json output. **Founder actions from this audit**: run
 `export DATABASE_URL=... && npx tsx scripts/cleanup-ghost-keys.ts --apply` (65 twin-confirmed
 ghost deletes), and the standing env-var list above whenever ready.
+
+## 71. Session log: 2026-12-29 — weekly newsletter generator and first issue (Jan 8-10, 2027)
+
+Founder decided to try a weekly beehiiv newsletter built on GDNE (free plan, pasted by hand, sent
+Thursdays). Modeled year one as small: about $220 profit in the middle case, starting from
+effectively no audience (0 accounts; recent page views look like crawlers).
+
+**Built**: `scripts/newsletter.ts <friday>` writes `newsletter/issues/<thursday>.html` - marquee
+D1, D2/D3 picks, a doubleheader spotlight and a by-state list. It reads the public API, then
+re-confirms every game against the host school's live ICS feed; names, times and links come from
+the feed. No Claude API, no records/rankings/player claims, no "free admission" (no price data).
+Re-run it the morning of the send, since schedules move.
+
+**First issue**: 67 confirmed games; left out 58 rows with no host-feed entry, 4 removed from the
+feed, 5 Presto rows without a per-game link, 3 duplicates, 1 cancelled/postponed. Output is
+identical under `TZ=UTC`. 8 of 76 links returned non-200 to a script (ticket vendors' bot
+blocking, one redirect) - not checked in a real browser.
+
+**Live-site data bugs this surfaced, NOT yet fixed** (the newsletter works around them):
+- Short opponent names resolve to the wrong school: BU's feed says "vs UMass", the site shows
+  UMass Dartmouth; "at Maine" shows as Maine Maritime Academy (`findSchoolByName`, needs
+  `schoolAliases.ts` entries or exact-match-first).
+- Stale and time-TBA rows linger beside corrected ones (Norwich hockey shows 7 PM; feed says 4 PM).
+- Some Presto `sourceUrl`s are doubled: `https://hosthttps://other-host/...`.
