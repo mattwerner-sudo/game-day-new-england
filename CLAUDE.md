@@ -4779,3 +4779,25 @@ Bridgeport). Presto's bot challenge is intermittent - not bypassed.
 
 beehiiv publication "Game Day New England" created by the founder; a draft post exists. The
 browser pane can't paste, so the founder pastes the issue (rich HTML on the clipboard).
+
+## 72. Session log: 2026-12-30 — data audit, newsletter loaded into beehiiv
+
+**Data audit** (`docs/data-audit-2026-12-30.md`, `scripts/audit_feeds.py`): the live app held
+about 36% of the New England games the school feeds list (likely the nightly cron hitting its
+time limit - inferred, not confirmed in logs), plus wrong-school matches, stale times and
+duplicates. Fixes are on branch `data-fixes-2026-12-30`, **not merged or deployed**: tested only
+against local PGlite, and the cron would apply them to production unattended. Known limit: two
+schools each listing only one game of a doubleheader merge into one. After merging, follow the
+runbook at the end of the audit doc (seed, ingest, reconcile, cleanup dry run first).
+
+**Schools**: added Brandeis, Post, Framingham, Salem, Worcester State; Fitchburg and MCLA are now
+Presto, VTSU Johnson moved to vtsubadgers.com. `seed.ts` only inserts, so those three existing
+rows need a manual update. Westfield, Mass Maritime, Bridgeport answer with a bot challenge - not
+bypassed.
+
+**Newsletter**: `newsletter/editorial/<date>.json` holds sourced blurbs;
+`newsletter/issues/<date>.email.html` is the one-line version for beehiiv's HTML snippet block
+(Pro/trial feature; a line break ends the block; it can be typed by the agent and verified by
+hashing the block text; Undo removes one typed chunk at a time). beehiiv rewrites every link, so
+keep links low: 37 KB estimated 121 KB (Gmail clips near 102), 30 KB estimated 96 KB. The Jan 7
+draft sits at beehiiv's Review step, unsent and unscheduled.
