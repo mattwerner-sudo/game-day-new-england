@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { max } from "drizzle-orm";
 import { db } from "@/db/client";
 import { feedHealth, schools } from "@/db/schema";
-import { CRON_TIME_BUDGET_MS, orderByStaleness } from "@/ingestion/cronOrder";
+import { runPool } from "@/ingestion/concurrency";
+import { CRON_PARALLEL_SCHOOLS, CRON_TIME_BUDGET_MS, orderByStaleness } from "@/ingestion/cronOrder";
 import { ingestOneSchool } from "@/ingestion/ingestOneSchool";
 
 // Highest duration Vercel allows on a Pro plan (Hobby caps lower and will just cut this off
@@ -45,11 +46,13 @@ export async function GET(request: Request): Promise<Response> {
   const lastAttempted = new Map(attempts.flatMap((a) => (a.at ? [[a.schoolId, a.at] as const] : [])));
 
   const startedAt = Date.now();
-  const results = [];
-  for (const school of orderByStaleness(allSchools, lastAttempted)) {
-    if (Date.now() - startedAt > CRON_TIME_BUDGET_MS) break;
-    results.push(await ingestOneSchool(school));
-  }
+  // Each school is its own website, so reading several at once is no extra load on any of them.
+  const results = await runPool(
+    orderByStaleness(allSchools, lastAttempted),
+    CRON_PARALLEL_SCHOOLS,
+    () => Date.now() - startedAt < CRON_TIME_BUDGET_MS,
+    (school) => ingestOneSchool(school)
+  );
 
   const failed = results.filter((r) => !r.ok);
   const withPartialErrors = results.filter((r) => r.ok && r.errors.length > 0);

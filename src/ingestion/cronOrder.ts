@@ -13,3 +13,6 @@ export function orderByStaleness<T extends { id: string }>(
 
 /** Stop starting new schools after this; leaves a margin under the route's 300s maxDuration. */
 export const CRON_TIME_BUDGET_MS = 240_000;
+
+/** Stays under the database client's default pool of 10 connections. */
+export const CRON_PARALLEL_SCHOOLS = 6;

@@ -4,6 +4,10 @@ import { events, schools, teams, venues, feedHealth } from "../db/schema";
 import { resolveSchool } from "./schoolNames";
 import { etDayWindow, pickRowToReschedule, rescheduleAction } from "./reschedule";
 import { sportFamily } from "./sportFamily";
+import { keyedLock } from "./concurrency";
+
+const eventLock = keyedLock();
+const venueLock = keyedLock();
 
 type SchoolRow = { id: string; name: string; city: string; state: string };
 
@@ -66,6 +70,12 @@ export async function upsertTeam(
 }
 
 export async function upsertVenue(
+  ...args: Parameters<typeof writeVenue>
+): Promise<string> {
+  return venueLock(`${args[1]}|${args[0]}`, () => writeVenue(...args));
+}
+
+async function writeVenue(
   name: string,
   schoolId: string | null,
   city: string | null,
@@ -172,6 +182,15 @@ export async function recordFeedHealth(
  * insert a second row and keep showing the old one. See reschedule.ts for the matching rules.
  */
 export async function upsertEvent(
+  ...args: Parameters<typeof writeEvent>
+): Promise<"inserted" | "updated"> {
+  const [data] = args;
+  // Schools are read in parallel, and both sides of a game must not look it up and insert at once.
+  const key = `${sportFamily(data.sport)}|${data.gender}|${etDayWindow(data.startDatetime).start.getTime()}`;
+  return eventLock(key, () => writeEvent(...args));
+}
+
+async function writeEvent(
   data: EventUpsertInput,
   feedContext?: { isHomeFeed: boolean; feedStarts: Date[] }
 ): Promise<"inserted" | "updated"> {
@@ -295,6 +314,10 @@ export interface SpecialEventUpsertInput {
  * real meet regardless of which participating school's feed is read first.
  */
 export async function upsertSpecialEvent(data: SpecialEventUpsertInput): Promise<"inserted" | "updated"> {
+  return eventLock(data.dedupeKey, () => writeSpecialEvent(data));
+}
+
+async function writeSpecialEvent(data: SpecialEventUpsertInput): Promise<"inserted" | "updated"> {
   const existing = await db
     .select({ id: events.id, participatingSchoolIds: events.participatingSchoolIds })
     .from(events)

@@ -4,7 +4,7 @@
 Read-only: fetches public ICS feeds and the public /api/v1/events endpoint. It never touches a
 database or .env files.
 
-    python3 scripts/audit_feeds.py                      # next 8 weekends, reuse cached feeds
+    python3 scripts/audit_feeds.py                      # every day through the next 8 weekends, reuse cached feeds
     python3 scripts/audit_feeds.py --refresh --weeks 4  # re-download every feed
 
 Feeds are read from --cache (newsletter/.cache, never written to). Anything downloaded goes to
@@ -90,11 +90,11 @@ def fetch_feed(school, args):
     return text, "network", None
 
 
-def fetch_weekend(friday, args):
-    path = os.path.join(args.work_dir, f"api-{friday}.json")
+def fetch_month(month, args):
+    path = os.path.join(args.work_dir, f"api-{month}.json")
     if not args.refresh_api and os.path.exists(path):
         return json.load(open(path, encoding="utf-8"))
-    _, _, text = http_get(f"{APP}?range=weekend&date={friday}", timeout=90)
+    _, _, text = http_get(f"{APP}?range=month&date={month}-01", timeout=90)
     rows = json.loads(text)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(rows, handle)
@@ -662,7 +662,8 @@ def main():
     today = dt.datetime.now(ET).date()
     first = dt.date.fromisoformat(args.start) if args.start else today + dt.timedelta((4 - today.weekday()) % 7)
     fridays = [first + dt.timedelta(weeks=i) for i in range(args.weeks)]
-    window_dates = {f + dt.timedelta(days=d) for f in fridays for d in range(3)}
+    # Every day, not just weekends: stale and duplicate rows sit on weekdays too.
+    window_dates = {today + dt.timedelta(days=d) for d in range((fridays[-1] - today).days + 3)}
 
     schools = load_schools()
     resolve = RESOLVE = Resolver(schools, load_aliases())
@@ -684,9 +685,10 @@ def main():
         games.extend(parsed)
 
     seeded = {s["name"] for s in schools}
-    rows = []
-    for friday in fridays:
-        rows.extend(prep_row(r, seeded) for r in fetch_weekend(friday.isoformat(), args))
+    by_id = {}
+    for month in sorted({d.strftime("%Y-%m") for d in window_dates}):
+        by_id.update({r["id"]: r for r in fetch_month(month, args)})
+    rows = [r for r in (prep_row(r, seeded) for r in by_id.values()) if r["date"] in window_dates]
 
     found, stats = compare(games, rows, loaded, window_dates, seeded, legacy)
     found.update(find_duplicates(rows, games))

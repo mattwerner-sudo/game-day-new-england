@@ -23,9 +23,12 @@ function groupByDay(events: WeekendEvent[]): Map<string, WeekendEvent[]> {
 export function EventList({
   events,
   emptyMessage,
+  limit = 500,
 }: {
   events: WeekendEvent[];
   emptyMessage: React.ReactNode;
+  // A month or a whole season can run to thousands of games, which is too heavy for one page.
+  limit?: number;
 }) {
   if (events.length === 0) {
     return (
@@ -35,7 +38,7 @@ export function EventList({
     );
   }
 
-  const grouped = groupByDay(events);
+  const grouped = groupByDay(events.slice(0, limit));
 
   return (
     <div className="space-y-8">
@@ -161,6 +164,11 @@ export function EventList({
           </ul>
         </section>
       ))}
+      {events.length > limit && (
+        <p className="mt-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
+          Showing the first {limit} of {events.length} games. Filter by school or sport, or pick a date, to see the rest.
+        </p>
+      )}
     </div>
   );
 }

@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   title: "Game Day New England - New England College Sports Schedule",
   description:
     "Find college sports games and meets happening near you across New England - every varsity sport and every division, women's and non-revenue sports included, all six states.",
+  openGraph: { siteName: "Game Day New England", type: "website" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

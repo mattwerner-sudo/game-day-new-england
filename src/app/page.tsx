@@ -64,6 +64,8 @@ function HiddenFilterFields({
   );
 }
 
+export const metadata = { alternates: { canonical: `${process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000"}/` } };
+
 export default async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
   logPageView("/");
   const params = await searchParams;
