@@ -1,42 +1,28 @@
-import { and, eq, ilike, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { events, schools, teams, venues, feedHealth } from "../db/schema";
-import { SCHOOL_NAME_ALIASES } from "./schoolAliases";
+import { resolveSchool } from "./schoolNames";
+import { etDayWindow, pickRowToReschedule, rescheduleAction } from "./reschedule";
+
+type SchoolRow = { id: string; name: string; city: string; state: string };
+
+// ~100 rows, read once per process - every feed entry looks up an opponent.
+let schoolRows: Promise<SchoolRow[]> | null = null;
 
 /**
- * Fuzzy-matches an opponent name parsed from one school's feed against our seeded
- * schools. Returns the *canonical* school name too, not just the id - the two sides
- * of the same real game often name each other differently ("Amherst College" from
- * Amherst's own feed vs. just "Amherst" from Bowdoin's) which otherwise produces two
- * different dedupe keys for one real game.
- *
- * Checks the known-ambiguous-alias table first (see schoolAliases.ts) - a plain substring
- * match alone can silently pick the wrong school when more than one seeded school's name
- * contains the same short form (confirmed real: "Rhode Island" matching both "Rhode Island
- * College" and "University of Rhode Island", with no ORDER BY to make the pick deterministic
- * let alone correct). The substring fallback below now orders by name for at least
- * reproducible behavior on any other, not-yet-discovered collision.
+ * Resolves an opponent name parsed from one school's feed against our seeded schools. Returns the
+ * canonical school too, not just the id - the two sides of the same game often name each other
+ * differently ("Amherst" vs "Amherst College"), which would otherwise give two dedupe keys for
+ * one game. Matching rules live in schoolNames.ts (strict: no substring matching).
  */
-export async function findSchoolByName(
-  name: string
-): Promise<{ id: string; name: string; city: string; state: string } | null> {
-  const alias = SCHOOL_NAME_ALIASES[name.trim().toLowerCase()];
-  if (alias) {
-    const aliasRows = await db
-      .select({ id: schools.id, name: schools.name, city: schools.city, state: schools.state })
-      .from(schools)
-      .where(eq(schools.name, alias))
-      .limit(1);
-    if (aliasRows[0]) return aliasRows[0];
-  }
-
-  const rows = await db
-    .select({ id: schools.id, name: schools.name, city: schools.city, state: schools.state })
-    .from(schools)
-    .where(ilike(schools.name, `%${name}%`))
-    .orderBy(schools.name)
-    .limit(1);
-  return rows[0] ?? null;
+export async function findSchoolByName(name: string): Promise<SchoolRow | null> {
+  schoolRows ??= Promise.resolve(
+    db.select({ id: schools.id, name: schools.name, city: schools.city, state: schools.state }).from(schools)
+  ).catch((err) => {
+    schoolRows = null; // don't cache a failed read for the life of the process
+    throw err;
+  });
+  return resolveSchool(name, await schoolRows);
 }
 
 export async function upsertTeam(
@@ -179,12 +165,25 @@ export async function recordFeedHealth(
   }
 }
 
-export async function upsertEvent(data: EventUpsertInput): Promise<"inserted" | "updated"> {
-  const existing = await db
-    .select({ id: events.id })
-    .from(events)
-    .where(eq(events.dedupeKey, data.dedupeKey))
-    .limit(1);
+/**
+ * `feedContext` lets a changed start time update the existing row instead of leaving it behind:
+ * dedupeKey contains the start time, so every reschedule (or a "TBA" getting a real time) used to
+ * insert a second row and keep showing the old one. See reschedule.ts for the matching rules.
+ */
+export async function upsertEvent(
+  data: EventUpsertInput,
+  feedContext?: { isHomeFeed: boolean; feedStarts: Date[] }
+): Promise<"inserted" | "updated"> {
+  const byKey = (key: string) =>
+    db.select({ id: events.id, sport: events.sport }).from(events).where(eq(events.dedupeKey, key)).limit(1);
+  let existing = await byKey(data.dedupeKey);
+  // The key carries no sport, so e.g. men's hockey and men's basketball between the same two
+  // schools at the same minute overwrote each other. Only the second one gets a suffixed key, so
+  // keys already in the database keep their format.
+  if (existing[0] && existing[0].sport !== data.sport) {
+    data = { ...data, dedupeKey: `${data.dedupeKey}|${data.sport.replace(/\s+/g, "-")}` };
+    existing = await byKey(data.dedupeKey);
+  }
 
   if (existing[0]) {
     await db
@@ -192,6 +191,62 @@ export async function upsertEvent(data: EventUpsertInput): Promise<"inserted" | 
       .set({ ...data, updatedAt: new Date() })
       .where(eq(events.dedupeKey, data.dedupeKey));
     return "updated";
+  }
+
+  if (feedContext) {
+    const columns = {
+      id: events.id,
+      startDatetime: events.startDatetime,
+      source: events.source,
+      sourceEventId: events.sourceEventId,
+      sourceUrl: events.sourceUrl,
+      homeTeamId: events.homeTeamId,
+      awayTeamId: events.awayTeamId,
+      opponentNameRaw: events.opponentNameRaw,
+    };
+    const sameKind = [eq(events.type, "game"), eq(events.sport, data.sport), eq(events.gender, data.gender)];
+
+    // The same feed entry (same UID) at a new time or date, else the same matchup that day.
+    let candidates = await db
+      .select(columns)
+      .from(events)
+      .where(and(...sameKind, eq(events.source, data.source), eq(events.sourceEventId, data.sourceEventId)));
+    if (candidates.length === 0) {
+      const day = etDayWindow(data.startDatetime);
+      candidates = await db
+        .select(columns)
+        .from(events)
+        .where(
+          and(
+            ...sameKind,
+            gte(events.startDatetime, day.start),
+            lt(events.startDatetime, day.end),
+            ne(events.status, "final")
+          )
+        );
+    }
+
+    const match = pickRowToReschedule(candidates, data, feedContext);
+    if (match) {
+      const action = rescheduleAction(match, data, feedContext.isHomeFeed);
+      // Keeping the row's time means keeping its identity too: overwriting sourceEventId would
+      // let this entry "move" the row to TBA by UID on the next run.
+      const identity = ["startDatetime", "endDatetime", "dedupeKey", "source", "sourceEventId"];
+      const update =
+        action === "move"
+          ? data
+          : (Object.fromEntries(
+              Object.entries(data).filter(([key]) => !identity.includes(key))
+            ) as Partial<EventUpsertInput>);
+      // A visitor that loses the time argument still reports results.
+      if (action !== "ignore-time" || data.status === "final") {
+        await db
+          .update(events)
+          .set({ ...update, updatedAt: new Date() })
+          .where(eq(events.id, match.id));
+      }
+      return "updated";
+    }
   }
 
   await db.insert(events).values(data);

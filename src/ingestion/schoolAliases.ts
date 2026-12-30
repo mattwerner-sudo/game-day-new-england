@@ -1,28 +1,80 @@
 /**
- * Known cases where a short/colloquial opponent name from a feed is genuinely ambiguous
- * against this app's seeded schools - more than one seeded school's full name contains the
- * short form as a substring, so a plain ILIKE match can silently pick the wrong one with no
- * warning (Postgres/PGlite return an arbitrary row among ties when there's no ORDER BY).
- *
- * Found via a real founder-reported bug: UMass Lowell's own feed said
- * "... Men's Soccer at Rhode Island - Exhibition", which resolved to "Rhode Island College"
- * instead of the real opponent, University of Rhode Island - confirmed wrong via the event's
- * own venue field, "Kingston, RI, URI Soccer Complex" (Kingston is URI's campus, not Rhode
- * Island College's). Both "Rhode Island College" and "University of Rhode Island" are seeded
- * schools whose names contain "Rhode Island".
- *
- * "Massachusetts" has the same real ambiguity risk - four seeded schools' names contain it
- * ("University of Massachusetts Amherst", "University of Massachusetts Boston",
- * "Massachusetts College of Liberal Arts", "Massachusetts Institute of Technology") -
- * confirmed via UMass Lowell's own feed using bare "at Massachusetts" for a game whose venue,
- * "Amherst, MA, Rudd Field", confirms it means UMass Amherst specifically.
- *
- * Keyed by the lowercased short form as it appears in feed text, mapped to the seeded
- * school's canonical name (matching src/db/seed/schools.ts exactly). Checked in
- * findSchoolByName() before the generic substring search - not exhaustive, add more entries
- * here as new real ambiguous collisions are confirmed, don't guess ahead of evidence.
+ * Short and colloquial opponent names seen in real feeds, mapped to the seeded school's canonical
+ * name (matching src/db/seed/schools.ts exactly). Keys are in normalizeSchoolName() form:
+ * lowercase, no punctuation except "&", "St." expanded. Used by resolveSchool()
+ * (schoolNames.ts), which has no substring fallback - add an entry here when a real school shows
+ * up under a name that doesn't resolve. Don't add genuinely ambiguous forms ("Boston",
+ * "Saint Joseph's").
  */
 export const SCHOOL_NAME_ALIASES: Record<string, string> = {
-  "rhode island": "University of Rhode Island",
   massachusetts: "University of Massachusetts Amherst",
+  "university of massachusetts": "University of Massachusetts Amherst",
+  umass: "University of Massachusetts Amherst",
+  "umass amherst": "University of Massachusetts Amherst",
+  "umass boston": "University of Massachusetts Boston",
+  "mass boston": "University of Massachusetts Boston",
+  "university of massachusetts boston": "University of Massachusetts Boston",
+  "mass dartmouth": "UMass Dartmouth",
+  "university of massachusetts dartmouth": "UMass Dartmouth",
+  "university of massachusetts lowell": "UMass Lowell",
+  "mass lowell": "UMass Lowell",
+  "rhode island": "University of Rhode Island",
+  uri: "University of Rhode Island",
+  "rhode island col": "Rhode Island College",
+  ric: "Rhode Island College",
+  connecticut: "University of Connecticut",
+  uconn: "University of Connecticut",
+  "connecticut col": "Connecticut College",
+  "central connecticut": "Central Connecticut State University",
+  ccsu: "Central Connecticut State University",
+  "central connecticut state": "Central Connecticut State University",
+  "western connecticut": "Western Connecticut State University",
+  westconn: "Western Connecticut State University",
+  "eastern connecticut": "Eastern Connecticut State University",
+  "southern connecticut": "Southern Connecticut State University",
+  unh: "University of New Hampshire",
+  snhu: "Southern New Hampshire University",
+  "southern nh": "Southern New Hampshire University",
+  "southern n h": "Southern New Hampshire University",
+  uvm: "University of Vermont",
+  "southern me": "University of Southern Maine",
+  "maine farmington": "University of Maine at Farmington",
+  "umaine farmington": "University of Maine at Farmington",
+  "me farmington": "University of Maine at Farmington",
+  "university of maine farmington": "University of Maine at Farmington",
+  "umaine presque isle": "University of Maine at Presque Isle",
+  "maine presque isle": "University of Maine at Presque Isle",
+  "university of maine presque isle": "University of Maine at Presque Isle",
+  "u new england": "University of New England",
+  "u of new england": "University of New England",
+  "univ of new england": "University of New England",
+  "western new england univ": "Western New England University",
+  "new england col": "New England College",
+  mit: "Massachusetts Institute of Technology",
+  mcla: "Massachusetts College of Liberal Arts",
+  "massachusetts liberal arts": "Massachusetts College of Liberal Arts",
+  wpi: "Worcester Polytechnic Institute",
+  "coast guard": "United States Coast Guard Academy",
+  "coast guard academy": "United States Coast Guard Academy",
+  "us coast guard academy": "United States Coast Guard Academy",
+  "holy cross": "College of the Holy Cross",
+  "american international": "American International College",
+  "american intl": "American International College",
+  "saint michaels": "Saint Michael's College",
+  castleton: "Vermont State University-Castleton",
+  "castleton university": "Vermont State University-Castleton",
+  "vtsu castleton": "Vermont State University-Castleton",
+  "vermont state castleton": "Vermont State University-Castleton",
+  "vermont state university castleton": "Vermont State University-Castleton",
+  "vtsu lyndon": "Vermont State University-Lyndon",
+  "vermont state lyndon": "Vermont State University-Lyndon",
+  "vermont state university lyndon": "Vermont State University-Lyndon",
+  "vtsu johnson": "Vermont State University-Johnson",
+  "vermont state johnson": "Vermont State University-Johnson",
+  "vermont state university johnson": "Vermont State University-Johnson",
+  "jwu providence": "Johnson & Wales University (Providence)",
+  "johnson & wales": "Johnson & Wales University (Providence)",
+  "johnson & wales university": "Johnson & Wales University (Providence)",
+  wentworth: "Wentworth Institute of Technology",
+  "wentworth institute": "Wentworth Institute of Technology",
 };
