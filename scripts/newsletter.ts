@@ -11,7 +11,7 @@
  * Writes only facts. No records, rankings or player names, and no "free admission" claims,
  * since we don't capture prices.
  */
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { getRangeWindow, isTimeTba, NE_STATES, NE_TIME_ZONE, parseDateParam } from "../src/db/dateRange";
 import { SCHOOLS_SEED } from "../src/db/seed/schools";
 import { parseIcsEvents, RawIcsGame } from "../src/ingestion/sidearm/parse";
@@ -26,7 +26,7 @@ const SITE = "https://game-day-new-england.vercel.app";
 const UA = "Mozilla/5.0 (compatible; gdne-newsletter/1.0)";
 const STATES = [["MA", "Massachusetts"], ["CT", "Connecticut"], ["RI", "Rhode Island"], ["NH", "New Hampshire"], ["VT", "Vermont"], ["ME", "Maine"]] as const;
 // Every Division I game is listed; this caps only the Division II and III games per state.
-const SMALL_PER_STATE = 6;
+const SMALL_PER_STATE = 2;
 const WOMENS_COLLEGES = new Set(["Smith College", "Wellesley College", "Mount Holyoke College", "Simmons University"]);
 // Hockey leagues the site's conference overrides don't carry. NEWHA is Division I-level women's
 // hockey (2026-27 members per newhaonline.com), even though most members are D2 schools.
@@ -55,6 +55,17 @@ const RIVALRIES: [string, string, string][] = [
 const SHORT_NAMES: Record<string, string> = { umass: "University of Massachusetts Amherst", uconn: "University of Connecticut" };
 // Out-of-region opponents we don't cover, by their official athletics site (logos only).
 const VISITORS: Record<string, string> = { Colgate: "https://colgateathletics.com", Princeton: "https://goprincetontigers.com", Cornell: "https://cornellbigred.com" };
+
+/** Hand-checked copy for one issue: newsletter/editorial/<send date>.json. Every blurb carries its sources. */
+interface Editorial {
+  intro?: string;
+  subjects?: string[];
+  picks?: Record<string, { blurb: string; sources: string[] }>;
+}
+const loadEditorial = (date: string): Editorial => {
+  const file = `newsletter/editorial/${date}.json`;
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+};
 
 interface School { name: string; websiteUrl: string; cmsPlatform?: string; division?: string; conference?: string; state?: string }
 
@@ -105,7 +116,7 @@ function sportOf(summary: string, school: string): { sport: string; gender: "men
 
 /** Drops links that aren't this game: ESPN's front/search pages and season-ticket sales pages. */
 const gameStream = (url: string | null) =>
-  url && url.startsWith("http") && !/espn\.com\/(where|search|watch\/?(\?[^/]*)?$)/i.test(url) ? url : null;
+  url && url.startsWith("http") && !/espn\.com\/(where|search|watch\/schedule|watch\/?(\?[^/]*)?$)/i.test(url) ? url : null;
 function gameTicket(url: string | null): string | null {
   if (!url || !url.startsWith("http") || /season|\/combo\/|SEA(\?|$)/.test(url)) return null;
   const clean = new URL(url);
@@ -188,6 +199,8 @@ function toGame(school: School, raw: RawIcsGame, tickets: Map<string, string>): 
   const state = raw.location ? loc.state ?? school.state! : school.state!;
   if (matchup.isHome && !(NE_STATES as readonly string[]).includes(state)) return null;
 
+  // A visitor's listing only counts with an explicit New England location.
+  if (!matchup.isHome && !(loc.state && (NE_STATES as readonly string[]).includes(loc.state))) return null;
   const override = leagueOf(school.name, kind.sport, kind.gender);
   const gameId = raw.url?.match(/game_id=(\d+)/)?.[1];
   const info = raw.url ? new URL(raw.url, school.websiteUrl).toString().replace("//admin.", "//") : school.websiteUrl;
@@ -244,6 +257,8 @@ async function collect(friday: Date): Promise<{ games: Game[]; failed: string[] 
   const tickets = await storedTickets(dayKey(friday));
   const byKey = new Map<string, Game>();
   const visitorTimes = new Map<string, number>();
+  const visitorListings = new Map<string, { visitor: School; game: Game }>();
+  const read = new Set<string>();
   const failed: string[] = [];
   const queue: School[] = [...SCHOOLS_SEED];
   async function worker() {
@@ -255,6 +270,7 @@ async function collect(friday: Date): Promise<{ games: Game[]; failed: string[] 
         failed.push(school.name);
         continue;
       }
+      read.add(school.name);
       for (const raw of entries) {
         if (raw.start < start || raw.start >= end) continue;
         const game = toGame(school, raw, tickets);
@@ -263,6 +279,7 @@ async function collect(friday: Date): Promise<{ games: Game[]; failed: string[] 
         const key = `${pairKey(game)}|${dayKey(game.start)}`;
         if (!game.isHome) {
           if (!isTimeTba(game.start)) visitorTimes.set(key, game.start.getTime());
+          visitorListings.set(key, { visitor: school, game });
           continue;
         }
         const existing = byKey.get(key);
@@ -271,6 +288,24 @@ async function collect(friday: Date): Promise<{ games: Game[]; failed: string[] 
     }
   }
   await Promise.all(Array.from({ length: 8 }, worker));
+  // Home games at schools whose own calendar we couldn't read, taken from the visitor's calendar.
+  // Where we did read the host's calendar, it is the authority and visitor listings are ignored.
+  for (const [key, { visitor, game }] of visitorListings) {
+    const host = game.opponentSchool;
+    if (byKey.has(key) || (host && read.has(host.name))) continue;
+    const alreadyListed = [...byKey.values()].some(
+      (g) => g.sport === game.sport && g.gender === game.gender && dayKey(g.start) === dayKey(game.start) && g.opponentSchool?.name === visitor.name
+    );
+    if (alreadyListed) continue;
+    byKey.set(key, {
+      ...game,
+      host: host?.name ?? game.opponent,
+      opponent: visitor.name,
+      opponentSchool: visitor,
+      division: host?.division ?? game.division,
+      ticket: null,
+    });
+  }
   for (const [key, game] of byKey) {
     const theirs = visitorTimes.get(key);
     game.timeDisputed = theirs !== undefined && !isTimeTba(game.start) && theirs !== game.start.getTime();
@@ -337,15 +372,23 @@ function why(g: Game, games: Game[]): string {
   return parts.join(" ");
 }
 
-function card(g: Game, games: Game[]): string {
+const blurbKey = (g: Game) => `${g.opponent} at ${g.host} (${label(g)})`;
+
+function card(g: Game, games: Game[], editorial: Editorial): string {
   const where = [g.venue, g.city, g.state].filter(Boolean).join(", ");
   const logos = (g.logos ?? []).map((l) => `<img src="${esc(l.src)}" alt="${esc(l.name)}" width="48" height="48">`).join(" &nbsp; ");
-  const note = why(g, games);
+  // A written blurb replaces the automatic line, but keep the rematch date if the blurb doesn't cover it.
+  const blurb = editorial.picks?.[blurbKey(g)]?.blurb;
+  const rematch = why(g, games).match(/They play again [^.]+\./)?.[0];
+  const note = blurb ? [blurb, /rematch|Saturday|both|two chances/i.test(blurb) ? null : rematch].filter(Boolean).join(" ") : why(g, games);
   return `${logos ? `<p class="logos">${logos}</p>\n` : ""}<h3>${matchup(g)}</h3>
 <p><strong>${label(g)} · ${g.division}</strong> · ${when(g)} · ${esc(where)}${note ? `<br>${esc(note)}` : ""}<br>${links(g)}</p>`;
 }
 
-const line = (g: Game) => `<li>${when(g)}: ${matchup(g)} (${label(g)}) · ${links(g)}</li>`;
+// One link per game (plus tickets): beehiiv rewrites every link for click tracking, and with
+// streams and a separate "Game info" link the email passed Gmail's ~102 KB clipping limit.
+const line = (g: Game) =>
+  `<li>${when(g)}: ${link(g.info, matchup(g))} (${label(g)})${g.ticket ? ` · ${link(withTicketAffiliateTag(g.ticket), "Tickets")}` : ""}</li>`;
 const byScore = (a: Game, b: Game) => b.score - a.score || a.start.getTime() - b.start.getTime();
 
 /** Best first, with each school once, no sport more than `perSport` times, and required kinds first. */
@@ -372,7 +415,8 @@ function pick(pool: Game[], n: number, required: ((g: Game) => boolean)[], perSp
 function spotlight(games: Game[]): { host: string; day: Date; list: Game[] } | null {
   const slots = new Map<string, Game[]>();
   for (const g of games.filter((x) => !isTimeTba(x.start))) {
-    const key = `${g.host}|${g.city}|${dayKey(g.start)}`;
+    if (!g.venue) continue; // "a day of it" only if we know the games share a building
+    const key = `${g.host}|${g.venue}|${dayKey(g.start)}`;
     slots.set(key, [...(slots.get(key) ?? []), g]);
   }
   const spread = (list: Game[]) => {
@@ -397,7 +441,7 @@ function acrossDays(list: Game[], n: number): Game[] {
   return out.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
-async function render(friday: Date, games: Game[], failed: string[]): Promise<{ html: string; subject: string }> {
+async function render(friday: Date, games: Game[], failed: string[], editorial: Editorial): Promise<{ html: string; subject: string }> {
   const sunday = new Date(friday.getTime() + 2 * 86_400_000);
   const range = `${fmt(friday, { month: "short", day: "numeric" })}-${fmt(sunday, { day: "numeric" })}`;
   const d1 = games.filter((g) => g.division === "D1");
@@ -417,14 +461,14 @@ async function render(friday: Date, games: Game[], failed: string[]): Promise<{ 
   const day = spotlight(games);
   const spotlightHtml = day
     ? `<h2>Make a day of it</h2>
-<p><strong>${esc(day.host)}</strong> hosts ${day.list.length} games on ${fmt(day.day, { weekday: "long" })}:</p>
+<p><strong>${esc(day.host)}</strong> has ${day.list.length} games on ${fmt(day.day, { weekday: "long" })} at ${esc(day.list[0].venue!)}:</p>
 <ul>
 ${day.list.map(line).join("\n")}
 </ul>`
     : "";
 
   const lead = marquee.find((g) => g.gender === "mens") ?? marquee[0] ?? gems[0];
-  const subject = `This weekend: ${lead ? `${lead.opponent} at ${lead.host}` : "New England college sports"} + more (${range})`;
+  const subject = editorial.subjects?.[0] ?? `This weekend: ${lead ? `${lead.opponent} at ${lead.host}` : "New England college sports"} + more (${range})`;
   const sports = [...new Set(games.map((g) => g.sport))].map((s) => (s === "ice hockey" ? "hockey" : s === "basketball" ? "hoops" : s));
 
   const html = `<!doctype html>
@@ -433,11 +477,12 @@ ${day.list.map(line).join("\n")}
 <style>body{max-width:600px;margin:0 auto;padding:16px;font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#18181b;background:#fff}h1{font-size:24px}h2{font-size:19px;border-bottom:2px solid #ea580c;padding-bottom:4px;margin-top:32px}h3{font-size:16px;margin-bottom:4px}a{color:#c2410c}.logos{margin:20px 0 0}.logos+h3{margin-top:6px}li{margin-bottom:6px}</style>
 </head><body>
 <h1>Game Day New England: ${range}</h1>
-<p>College ${sports.join(" and ")} close to home, from Division I to Division III. Below: the Division I games we found, plus a selection from Divisions II and III. Times are Eastern.</p>
+<p>${esc(editorial.intro ?? `College ${sports.join(" and ")} close to home, from Division I to Division III.`)}</p>
+<p>Below: the Division I games we found, plus a selection from Divisions II and III. Times are Eastern.</p>
 <h2>Marquee Division I</h2>
-${marquee.map((g) => card(g, games)).join("\n")}
+${marquee.map((g) => card(g, games, editorial)).join("\n")}
 <h2>${gems.some((g) => g.division === "D2") ? "Division II and III picks" : "Division III picks"}</h2>
-${gems.map((g) => card(g, games)).join("\n")}
+${gems.map((g) => card(g, games, editorial)).join("\n")}
 ${spotlightHtml}
 <h2>Around the region</h2>
 ${byState}
@@ -448,17 +493,40 @@ ${byState}
   return { html, subject };
 }
 
+const INLINE: Record<string, string> = {
+  h2: "font-size:19px;border-bottom:2px solid #ea580c;padding-bottom:4px;margin:28px 0 8px",
+  h3: "font-size:16px;margin:6px 0 4px",
+  p: "font-size:15px;line-height:1.5;margin:0 0 12px",
+  ul: "padding-left:18px;margin:0 0 12px;font-size:14px;line-height:1.6",
+};
+
+/** beehiiv's HTML block keeps only the first line typed into it and drops page-level styles. */
+function toEmail(html: string): string {
+  const body = html
+    .split("<body>")[1]
+    .split("</body>")[0]
+    .replace(/<h1>.*?<\/h1>/, "")
+    .replace(/<p class="logos">/g, '<p style="margin:20px 0 0">')
+    .replace(/<(h2|h3|p|ul)(?=[ >])(?![^>]*style=)/g, (_, tag) => `<${tag} style="${INLINE[tag]}"`)
+    .replace(/\s*\n\s*/g, "");
+  return `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#18181b;text-align:left">${body}</div>`;
+}
+
 async function main() {
   const friday = parseDateParam(process.argv[2]);
   if (!friday || fmt(friday, { weekday: "short" }) !== "Fri") {
     throw new Error("Pass the Friday of the weekend, e.g. 2027-01-08");
   }
   const { games, failed } = await collect(friday);
-  const { html, subject } = await render(friday, games, failed);
   const thursday = dayKey(new Date(friday.getTime() - 12 * 3_600_000));
+  const editorial = loadEditorial(thursday);
+  const { html, subject } = await render(friday, games, failed, editorial);
   mkdirSync("newsletter/issues", { recursive: true });
   const path = `newsletter/issues/${thursday}.html`;
   writeFileSync(path, html);
+  const email = toEmail(html);
+  writeFileSync(path.replace(/\.html$/, ".email.html"), email);
+  console.log(`Email block: ${Math.round(Buffer.byteLength(email) / 1024)} KB`);
   console.log(`Wrote ${path} (${Math.round(Buffer.byteLength(html) / 1024)} KB)\nSubject: ${subject}\nGames found: ${games.length}`);
   const count = (f: (g: Game) => string) => Object.entries(games.reduce<Record<string, number>>((m, g) => ({ ...m, [f(g)]: (m[f(g)] ?? 0) + 1 }), {}));
   console.log("by day:", count((g) => fmt(g.start, { weekday: "short" })).join("  "));

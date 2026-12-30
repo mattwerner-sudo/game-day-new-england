@@ -393,7 +393,7 @@ export const SCHOOLS_SEED = [
     lat: 42.5834,
     lng: -71.8023,
     websiteUrl: "https://fitchburgfalcons.com",
-    cmsPlatform: "sidearm",
+    cmsPlatform: "presto",
   },
   {
     name: "Massachusetts College of Liberal Arts",
@@ -404,7 +404,7 @@ export const SCHOOLS_SEED = [
     lat: 42.7003,
     lng: -73.1181,
     websiteUrl: "https://athletics.mcla.edu",
-    cmsPlatform: "sidearm",
+    cmsPlatform: "presto",
   },
 
   // America East (D1) - the New England members beyond Vermont/Bryant already seeded.
@@ -1203,7 +1203,7 @@ export const SCHOOLS_SEED = [
     state: "VT",
     lat: 44.6742,
     lng: -72.6801,
-    websiteUrl: "https://nvubadgers.com",
+    websiteUrl: "https://vtsubadgers.com",
     cmsPlatform: "presto",
   },
   // Added 2026-08-14: the other two NE-located Northeast Conference members (Central
@@ -1232,6 +1232,68 @@ export const SCHOOLS_SEED = [
     lng: -72.9673,
     websiteUrl: "https://newhavenchargers.com",
     cmsPlatform: "sidearm",
+  },
+  // Added 2026-12-30: coverage gaps. Membership, division and conference from Wikipedia's NCAA
+  // institution lists and athletics articles; coordinates from each school's Wikipedia article
+  // (main campus). Calendar feeds returned real text/calendar to a plain fetch that day. On the
+  // same day Fitchburg State and MCLA were found to have moved from SIDEARM to PrestoSports, and
+  // nvubadgers.com to redirect to vtsubadgers.com. PrestoSports hosts intermittently answer with
+  // an AWS WAF challenge (not bypassed). Westfield State, Mass Maritime and Bridgeport are not
+  // listed: every request to their sites was challenged.
+  {
+    name: "Brandeis University",
+    conference: "UAA",
+    division: "D3",
+    city: "Waltham",
+    state: "MA",
+    lat: 42.3657,
+    lng: -71.2597,
+    websiteUrl: "https://brandeisjudges.com",
+    cmsPlatform: "sidearm",
+  },
+  {
+    name: "Post University",
+    conference: "CACC",
+    division: "D2",
+    city: "Waterbury",
+    state: "CT",
+    lat: 41.5352,
+    lng: -73.0795,
+    websiteUrl: "https://posteagles.com",
+    cmsPlatform: "sidearm",
+  },
+  {
+    name: "Framingham State University",
+    conference: "MASCAC",
+    division: "D3",
+    city: "Framingham",
+    state: "MA",
+    lat: 42.2977,
+    lng: -71.4366,
+    websiteUrl: "https://fsurams.com",
+    cmsPlatform: "presto",
+  },
+  {
+    name: "Salem State University",
+    conference: "MASCAC",
+    division: "D3",
+    city: "Salem",
+    state: "MA",
+    lat: 42.5034,
+    lng: -70.8911,
+    websiteUrl: "https://salemstatevikings.com",
+    cmsPlatform: "presto",
+  },
+  {
+    name: "Worcester State University",
+    conference: "MASCAC",
+    division: "D3",
+    city: "Worcester",
+    state: "MA",
+    lat: 42.2676,
+    lng: -71.8438,
+    websiteUrl: "https://wsulancers.com",
+    cmsPlatform: "presto",
   },
 ] as const;
 
