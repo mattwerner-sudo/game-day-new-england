@@ -1,3 +1,5 @@
+import { isTimeTba, toDateParam } from "../db/dateRange";
+
 /**
  * Minimal RFC 5545 ICS generation - no library, this app only needs VEVENT/VCALENDAR with a
  * handful of fields, not the full spec. \r\n line endings and text-escaping are the two real
@@ -7,6 +9,9 @@
 export function toICSDate(date: Date): string {
   return date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 }
+
+/** The Eastern-time calendar day, as ICS writes an all-day date. */
+const toICSDay = (date: Date) => toDateParam(date).replace(/-/g, "");
 
 export function escapeICSText(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
@@ -29,8 +34,9 @@ export function buildICSEvent(e: ICSEventInput): string {
     "BEGIN:VEVENT",
     `UID:${e.uid}@gamedaynewengland.com`,
     `DTSTAMP:${toICSDate(new Date())}`,
-    `DTSTART:${toICSDate(e.start)}`,
-    `DTEND:${toICSDate(end)}`,
+    ...(!e.end && isTimeTba(e.start)
+      ? [`DTSTART;VALUE=DATE:${toICSDay(e.start)}`, `DTEND;VALUE=DATE:${toICSDay(new Date(e.start.getTime() + 36 * 60 * 60 * 1000))}`]
+      : [`DTSTART:${toICSDate(e.start)}`, `DTEND:${toICSDate(end)}`]),
     `SUMMARY:${escapeICSText(e.summary)}`,
     e.location ? `LOCATION:${escapeICSText(e.location)}` : null,
     e.description ? `DESCRIPTION:${escapeICSText(e.description)}` : null,

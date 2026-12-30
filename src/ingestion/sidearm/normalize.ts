@@ -305,11 +305,15 @@ export function parseStreamingInfo(description: string | null): ParsedStreamingI
   if (!description) {
     return { tvNetwork: null, streamingVideoUrl: null, radioNetwork: null, streamingAudioUrl: null };
   }
+  const link = (pattern: RegExp) => {
+    const url = description.match(pattern)?.[1] ?? null;
+    return url?.includes("/calendar.ashx/") ? null : url;
+  };
   return {
     tvNetwork: description.match(/^TV:\s*(.+)$/m)?.[1]?.trim() ?? null,
-    streamingVideoUrl: description.match(/^Streaming Video:\s*(\S+)/m)?.[1] ?? null,
+    streamingVideoUrl: link(/^Streaming Video:\s*(\S+)/m),
     radioNetwork: description.match(/^Radio:\s*(.+)$/m)?.[1]?.trim() ?? null,
-    streamingAudioUrl: description.match(/^Streaming Audio:\s*(\S+)/m)?.[1] ?? null,
+    streamingAudioUrl: link(/^Streaming Audio:\s*(\S+)/m),
   };
 }
 

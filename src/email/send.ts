@@ -17,6 +17,8 @@ export async function sendEmail({ to, subject, html }: SendEmailInput): Promise<
     return;
   }
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const from = process.env.EMAIL_FROM ?? "Game Day New England <alerts@gamedaynewengland.com>";
-  await resend.emails.send({ from, to, subject, html });
+  const from = process.env.EMAIL_FROM;
+  if (!from) throw new Error("EMAIL_FROM is not set: it must be an address on a domain verified in Resend");
+  const { error } = await resend.emails.send({ from, to, subject, html });
+  if (error) throw new Error(`Email not sent: ${error.message}`);
 }

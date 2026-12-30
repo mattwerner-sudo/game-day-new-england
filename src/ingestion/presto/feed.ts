@@ -12,7 +12,7 @@ const UA = "Mozilla/5.0 (compatible; ne-sports-aggregator/0.1; +https://ne-sport
  * looking identical to "this school has no games."
  */
 export async function fetchPrestoIcsFeed(hostname: string): Promise<string> {
-  const res = await fetch(`https://${hostname}/composite?print=ics`, { headers: { "User-Agent": UA } });
+  const res = await fetch(`https://${hostname}/composite?print=ics`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(20_000) });
   if (res.headers.get("x-amzn-waf-action") === "challenge") {
     throw new Error(`${hostname} is behind an AWS WAF bot challenge - needs a real browser render, not a plain fetch`);
   }

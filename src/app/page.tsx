@@ -150,7 +150,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             · {events.length} game{events.length === 1 ? "" : "s"}
             {hasFilters
               ? " matching your filters"
-              : ` across ${filterOptions.schools.length} schools`}
+              : ` · ${filterOptions.schools.length} schools tracked`}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">

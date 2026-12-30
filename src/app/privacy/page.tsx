@@ -5,7 +5,7 @@ const MAILING_ADDRESS = process.env.MAILING_ADDRESS ?? "[mailing address not yet
 // ("Game Day New England") isn't necessarily the same as the registered business entity that
 // legally operates it, and a privacy policy should name who "we" actually is.
 const LEGAL_ENTITY_NAME = process.env.LEGAL_ENTITY_NAME ?? "[legal entity name not yet configured]";
-const LAST_UPDATED = "August 26, 2026";
+const LAST_UPDATED = "December 30, 2026";
 
 export const metadata = { title: "Privacy Policy | Game Day New England" };
 
@@ -71,6 +71,14 @@ export default function PrivacyPage() {
               them at any time by replying STOP or from your account page. Message and data rates
               may apply. Email alerts include an unsubscribe link in every message. Opting out of
               alerts doesn&apos;t delete your account.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">Weekly newsletter</h2>
+            <p className="mt-2">
+              The weekly newsletter is sent through beehiiv. If you subscribe, beehiiv stores your
+              email address and records delivery activity for us. Every issue has an unsubscribe link.
             </p>
           </section>
 

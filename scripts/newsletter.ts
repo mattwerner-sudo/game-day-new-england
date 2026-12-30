@@ -60,7 +60,7 @@ const VISITORS: Record<string, string> = { Colgate: "https://colgateathletics.co
 interface Editorial {
   intro?: string;
   subjects?: string[];
-  picks?: Record<string, { blurb: string; sources: string[] }>;
+  picks?: Record<string, { blurb: string; sources: string[]; ticket?: string }>;
 }
 const loadEditorial = (date: string): Editorial => {
   const file = `newsletter/editorial/${date}.json`;
@@ -350,13 +350,13 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleString("en-US", { timeZone: NE_TIME_ZONE, ...o });
 const dayName = (d: Date) => `${fmt(d, { weekday: "short" })} ${fmt(d, { month: "short", day: "numeric" })}`;
 const clock = (d: Date) => (isTimeTba(d) ? "time TBA" : fmt(d, { hour: "numeric", minute: "2-digit" }));
-const when = (g: Game) => `${dayName(g.start)}, ${clock(g.start)}${g.timeDisputed ? " (schools disagree, check)" : ""}`;
+const when = (g: Game) => `${dayName(g.start)}, ${clock(g.start)}`;
 const label = (g: Game) => `${g.gender === "womens" ? "Women's" : "Men's"} ${g.sport}`.replace("Men's football", "Football");
 const matchup = (g: Game) => `${esc(g.opponent)} at ${esc(g.host)}`;
 const link = (url: string, text: string) => `<a href="${esc(url)}">${text}</a>`;
 const streamLabel = (url: string) => (/espn\.com/.test(url) ? "Stream (ESPN+)" : /peacocktv/.test(url) ? "Stream (Peacock, paid)" : /flosports|flocollege/.test(url) ? "Stream (paid)" : "Stream");
 const links = (g: Game) =>
-  [g.ticket ? link(withTicketAffiliateTag(g.ticket), "Tickets") : null, g.stream ? link(g.stream, streamLabel(g.stream)) : null, link(g.info, "Game info")]
+  [g.ticket ? link(withTicketAffiliateTag(g.ticket), "Tickets") : null, g.stream && !/\/hockeyeast\/?$/.test(g.stream) ? link(g.stream, streamLabel(g.stream)) : null, link(g.info, "Game info")]
     .filter(Boolean)
     .join(" · ");
 
@@ -365,7 +365,7 @@ function why(g: Game, games: Game[]): string {
   const parts: string[] = [];
   if (g.rivalry) parts.push(`${g.rivalry} matchup.`);
   const other = games.find((x) => x !== g && pairKey(x) === pairKey(g));
-  if (other) parts.push(other.start > g.start ? `They play again ${dayName(other.start)} at ${other.host}.` : `Second meeting of the weekend.`);
+  if (other) parts.push(other.start > g.start ? `They play again ${dayName(other.start)}${isTimeTba(other.start) ? "" : `, ${clock(other.start)},`} at ${other.host}.` : `Second meeting of the weekend.`);
   if (sameConference(g)) parts.push(`Two ${g.conference} teams.`);
   else if (isLocalMatchup(g) && !g.rivalry) parts.push("Two New England schools.");
   if (g.exhibition) parts.push("Exhibition game.");
@@ -379,7 +379,7 @@ function card(g: Game, games: Game[], editorial: Editorial): string {
   const logos = (g.logos ?? []).map((l) => `<img src="${esc(l.src)}" alt="${esc(l.name)}" width="48" height="48">`).join(" &nbsp; ");
   // A written blurb replaces the automatic line, but keep the rematch date if the blurb doesn't cover it.
   const blurb = editorial.picks?.[blurbKey(g)]?.blurb;
-  const rematch = why(g, games).match(/They play again [^.]+\./)?.[0];
+  const rematch = why(g, games).match(/They play again .+?(?<! [ap])\./)?.[0];
   const note = blurb ? [blurb, /rematch|Saturday|both|two chances/i.test(blurb) ? null : rematch].filter(Boolean).join(" ") : why(g, games);
   return `${logos ? `<p class="logos">${logos}</p>\n` : ""}<h3>${matchup(g)}</h3>
 <p><strong>${label(g)} · ${g.division}</strong> · ${when(g)} · ${esc(where)}${note ? `<br>${esc(note)}` : ""}<br>${links(g)}</p>`;
@@ -449,6 +449,8 @@ async function render(friday: Date, games: Game[], failed: string[], editorial: 
   const marquee = pick(d1.filter((g) => g.conference !== "NEWHA"), 5, [(g) => g.sport === "ice hockey" && g.gender === "mens", (g) => g.sport === "basketball" && g.gender === "mens", (g) => g.gender === "womens"], 2);
   const gems = pick(small, 6, [(g) => g.division === "D2", (g) => g.sport === "basketball", (g) => g.gender === "womens"], 2);
   await addLogos([...marquee, ...gems]);
+  for (const g of games) g.ticket = editorial.picks?.[blurbKey(g)]?.ticket ?? g.ticket;
+  for (const g of games.filter((x) => x.timeDisputed)) console.log(`  schools disagree on time: ${blurbKey(g)} ${when(g)}`);
 
   const featured = new Set([...marquee, ...gems]);
   const byState = STATES.map(([code, name]) => {
@@ -478,7 +480,7 @@ ${day.list.map(line).join("\n")}
 </head><body>
 <h1>Game Day New England: ${range}</h1>
 <p>${esc(editorial.intro ?? `College ${sports.join(" and ")} close to home, from Division I to Division III.`)}</p>
-<p>Below: the Division I games we found, plus a selection from Divisions II and III. Times are Eastern.</p>
+<p>Below: the Division I ${[...new Set(d1.map((g) => g.sport))].map((s) => (s === "ice hockey" ? "hockey" : s)).sort().reverse().join(" and ")} games we found, plus a selection from Divisions II and III. Times are Eastern.</p>
 <h2>Marquee Division I</h2>
 ${marquee.map((g) => card(g, games, editorial)).join("\n")}
 <h2>${gems.some((g) => g.division === "D2") ? "Division II and III picks" : "Division III picks"}</h2>
@@ -487,7 +489,7 @@ ${spotlightHtml}
 <h2>Around the region</h2>
 ${byState}
 <p>${link(`${SITE}/?utm_source=newsletter`, "Game Day New England")}</p>
-<p><em>Game times change. Check the school's page before you head out.${failed.length ? " We couldn't read some schools' calendars this week, so a few games are missing." : ""}</em></p>
+<p><em>Game times change. Check the school's page before you head out. Independent guide, not affiliated with any school; names and logos belong to their owners.${failed.length ? " We couldn't read some schools' calendars this week, so a few games are missing." : ""}</em></p>
 </body></html>
 `;
   return { html, subject };

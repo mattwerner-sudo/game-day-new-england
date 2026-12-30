@@ -1,4 +1,5 @@
 import { EventDetail, WeekendEvent } from "@/db/queries";
+import { isTimeTba } from "../db/dateRange";
 
 /**
  * Explicit allowlist of public fields, not a raw pass-through of WeekendEvent - the underlying
@@ -17,6 +18,8 @@ export function toPublicEvent(e: WeekendEvent) {
     season: e.season,
     division: e.division,
     startDatetime: e.startDatetime,
+    // True when the school has published a date but no time (startDatetime is then midnight ET).
+    timeTba: isTimeTba(new Date(e.startDatetime)),
     status: e.status,
     isExhibition: e.isExhibition,
     homeSchoolName: e.homeSchoolName,

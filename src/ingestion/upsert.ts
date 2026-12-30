@@ -3,6 +3,7 @@ import { db } from "../db/client";
 import { events, schools, teams, venues, feedHealth } from "../db/schema";
 import { resolveSchool } from "./schoolNames";
 import { etDayWindow, pickRowToReschedule, rescheduleAction } from "./reschedule";
+import { sportFamily } from "./sportFamily";
 
 type SchoolRow = { id: string; name: string; city: string; state: string };
 
@@ -175,20 +176,32 @@ export async function upsertEvent(
   feedContext?: { isHomeFeed: boolean; feedStarts: Date[] }
 ): Promise<"inserted" | "updated"> {
   const byKey = (key: string) =>
-    db.select({ id: events.id, sport: events.sport }).from(events).where(eq(events.dedupeKey, key)).limit(1);
+    db
+      .select({ id: events.id, sport: events.sport, homeTeamId: events.homeTeamId, awayTeamId: events.awayTeamId })
+      .from(events).where(eq(events.dedupeKey, key)).limit(1);
   let existing = await byKey(data.dedupeKey);
   // The key carries no sport, so e.g. men's hockey and men's basketball between the same two
   // schools at the same minute overwrote each other. Only the second one gets a suffixed key, so
   // keys already in the database keep their format.
-  if (existing[0] && existing[0].sport !== data.sport) {
+  if (existing[0] && sportFamily(existing[0].sport) !== sportFamily(data.sport)) {
     data = { ...data, dedupeKey: `${data.dedupeKey}|${data.sport.replace(/\s+/g, "-")}` };
     existing = await byKey(data.dedupeKey);
   }
 
   if (existing[0]) {
+    // Keep the first writer's name for the sport, or the two schools would flip it every run.
+    const sameName = existing[0].sport === data.sport;
+    const update = sameName
+      ? data
+      : {
+          ...data,
+          sport: existing[0].sport,
+          homeTeamId: existing[0].homeTeamId ?? data.homeTeamId,
+          awayTeamId: existing[0].awayTeamId ?? data.awayTeamId,
+        };
     await db
       .update(events)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...update, updatedAt: new Date() })
       .where(eq(events.dedupeKey, data.dedupeKey));
     return "updated";
   }

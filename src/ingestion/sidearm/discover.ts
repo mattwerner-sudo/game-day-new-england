@@ -103,7 +103,7 @@ interface ApiSportEntry {
  * CLAUDE.md Section 21) to filter them out downstream when their feed turns out empty.
  */
 async function fetchSportsViaApi(hostname: string): Promise<SidearmSportMeta[] | null> {
-  const res = await fetch(`https://${hostname}/api/v2/sports`, { headers: { "User-Agent": UA } });
+  const res = await fetch(`https://${hostname}/api/v2/sports`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) return null;
   let data: unknown;
   try {
@@ -131,7 +131,7 @@ async function fetchSportsViaApi(hostname: string): Promise<SidearmSportMeta[] |
  * newer platform's API when that finds nothing.
  */
 export async function discoverSportSlugs(hostname: string): Promise<string[]> {
-  const res = await fetch(`https://${hostname}/`, { headers: { "User-Agent": UA } });
+  const res = await fetch(`https://${hostname}/`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`Failed to fetch homepage for ${hostname}: ${res.status}`);
   const html = await res.text();
   const matches = html.matchAll(/href="\/sports\/([a-zA-Z0-9-]+)\/schedule"/g);
@@ -151,6 +151,7 @@ export async function fetchSportMeta(
 ): Promise<SidearmSportMeta | null> {
   const res = await fetch(`https://${hostname}/sports/${slug}/schedule`, {
     headers: { "User-Agent": UA },
+    signal: AbortSignal.timeout(20_000),
   });
   if (res.ok) {
     const html = await res.text();

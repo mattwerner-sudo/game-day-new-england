@@ -107,6 +107,7 @@ async function getFilteredEventsUncached(
     const awayLeague = sql`coalesce(${awayTeams.conference}, ${awaySchools.conference})`;
     conditions.push(or(eq(homeLeague, filters.league), eq(awayLeague, filters.league))!);
   }
+  if (filters.schoolId && !isUuid(filters.schoolId)) return [];
   if (filters.schoolId) {
     // A special_event has no home/away side to match against - a participating school shows
     // up in participatingSchoolIds instead, so the school filter needs a third arm to catch
@@ -190,8 +191,11 @@ export interface EventDetail extends WeekendEvent {
   recapText: string | null;
 }
 
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
 /** Single event for its detail page (src/app/events/[id]/page.tsx) - not date-range scoped. */
 export async function getEventById(id: string): Promise<EventDetail | null> {
+  if (!isUuid(id)) return null;
   const rows = await db
     .select({
       id: events.id,

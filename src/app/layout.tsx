@@ -24,7 +24,26 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <footer className="mt-auto border-t border-zinc-200 bg-zinc-50 px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-black">
+          <p className="flex justify-center gap-4">
+            <a
+              href="https://matthews-newsletter-0d5820.beehiiv.com/subscribe"
+              className="font-medium text-orange-600 hover:underline dark:text-orange-400"
+            >
+              Get the weekly newsletter
+            </a>
+            <a href="/privacy" className="hover:underline">
+              Privacy
+            </a>
+          </p>
+          <p className="mx-auto mt-2 max-w-xl">
+            Independent guide, not affiliated with or endorsed by any school or conference. Names and
+            logos belong to their owners.
+          </p>
+        </footer>
+      </body>
     </html>
   );
 }
