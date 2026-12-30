@@ -4801,3 +4801,19 @@ bypassed.
 hashing the block text; Undo removes one typed chunk at a time). beehiiv rewrites every link, so
 keep links low: 37 KB estimated 121 KB (Gmail clips near 102), 30 KB estimated 96 KB. The Jan 7
 draft sits at beehiiv's Review step, unsent and unscheduled.
+
+### 72.1 Later on 2026-12-30: fixes deployed, four-agent review
+
+`data-fixes-2026-12-30` was merged and deployed (`01180fd`); the runbook (seed, ingest,
+reconcile, cleanup) has **not** been run. Verdict of the review: not perfect. Open items:
+- `upsert.ts` sport-name variants ("swimming" / "swimming and diving") create duplicate rows
+  (reproduced). Fix before the full ingest; cleanup cannot remove them.
+- `audit_feeds.py` covers weekends only (8 by default), so the runbook leaves stale weekday rows.
+- `src/email/send.ts` defaults to a domain owned by another company and ignores send errors
+  (actual delivery untested).
+- `/privacy` needs `MAILING_ADDRESS` and `LEGAL_ENTITY_NAME` set in Vercel; no `/terms`.
+- No newsletter subscribe link on the site. TBA games export as midnight, some Stonehill stream
+  links are broken, malformed ids return 500.
+- Jan 7 issue: say "Division I hockey and basketball", drop "(schools disagree, check)", add the
+  Xavier-Providence ticket link.
+
