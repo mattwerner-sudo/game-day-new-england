@@ -10,6 +10,20 @@ export function genderFromCategory(category: string): "mens" | "womens" | "coed"
 /** Re-exported so callers don't need to know sport-name normalization lives in sidearm/. */
 export const sportNameFromCategory = sportNameFromTitle;
 
+/**
+ * Presto's URL field is sometimes a path ("/links/abc") and sometimes already a full URL on
+ * another host. Prefixing the school's host unconditionally produced
+ * "https://ccsubluedevils.comhttps://ccsu.prestosports.com/..." on the live site.
+ */
+export function absoluteUrl(url: string | null, hostname: string): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url, `https://${hostname}`).href;
+  } catch {
+    return null;
+  }
+}
+
 export interface ParsedPrestoMatchup {
   isHome: boolean;
   opponentName: string;

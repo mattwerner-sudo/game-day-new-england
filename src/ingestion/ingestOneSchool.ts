@@ -53,11 +53,14 @@ export async function ingestOneSchool(school: School, sportSlugs?: string[]): Pr
       // DNS issue, etc.) used to crash the whole --all run for every remaining school.
       const message = (err as Error).message;
       console.error(`  [error] sport discovery failed for ${hostname}: ${message}`);
+      // Recorded so the cron's stalest-first order doesn't retry a dead site first forever.
+      await recordFeedHealth(school.id, "discovery", { success: false, error: message });
       return { schoolName: school.name, ok: false, errors: [`discovery: ${message}`] };
     }
   }
 
   console.log(`\n=== ${school.name} (${hostname}) — ${slugs.length} sport(s) ===`);
+  await recordFeedHealth(school.id, "discovery", { success: true });
 
   for (const slug of slugs) {
     try {

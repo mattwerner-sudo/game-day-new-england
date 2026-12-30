@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { max } from "drizzle-orm";
 import { db } from "@/db/client";
-import { schools } from "@/db/schema";
+import { feedHealth, schools } from "@/db/schema";
+import { CRON_TIME_BUDGET_MS, orderByStaleness } from "@/ingestion/cronOrder";
 import { ingestOneSchool } from "@/ingestion/ingestOneSchool";
 
 // Highest duration Vercel allows on a Pro plan (Hobby caps lower and will just cut this off
@@ -14,14 +16,9 @@ export const maxDuration = 300;
  * `scripts/ingest.ts --all` this entire project. Reuses the exact same ingestOneSchool() the
  * CLI script calls - not a separate, drift-prone reimplementation.
  *
- * Deliberately does NOT batch/round-robin schools across invocations. A full run took
- * 15-25 minutes locally; on a constrained plan tier this may not finish inside maxDuration
- * before Vercel cuts it off. That's treated as an acceptable, self-healing failure mode, not
- * something to engineer around with added state: ingestion is fully idempotent (proven all
- * session - a run interrupted by anything, including a founder closing their laptop, has
- * always just been safe to resume), so a run that gets cut off partway through simply leaves
- * the remaining schools to pick up next time the schedule fires, same as any other
- * interruption this project has already relied on being harmless.
+ * A full run doesn't fit in one invocation, so each run takes the stalest schools first and
+ * stops before the time limit (see cronOrder.ts). Ingestion is idempotent, so what's left is
+ * picked up next time.
  */
 export async function GET(request: Request): Promise<Response> {
   const authHeader = request.headers.get("authorization");
@@ -41,8 +38,16 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const allSchools = await db.select().from(schools);
+  const attempts = await db
+    .select({ schoolId: feedHealth.schoolId, at: max(feedHealth.lastAttemptedAt) })
+    .from(feedHealth)
+    .groupBy(feedHealth.schoolId);
+  const lastAttempted = new Map(attempts.flatMap((a) => (a.at ? [[a.schoolId, a.at] as const] : [])));
+
+  const startedAt = Date.now();
   const results = [];
-  for (const school of allSchools) {
+  for (const school of orderByStaleness(allSchools, lastAttempted)) {
+    if (Date.now() - startedAt > CRON_TIME_BUDGET_MS) break;
     results.push(await ingestOneSchool(school));
   }
 

@@ -140,7 +140,15 @@ export async function ingestSchoolSport(school: School, sportSlug: string): Prom
       matchup = { isHome, opponentName: candidateName, isExhibition: false };
     }
 
-    const { venueName, city, state } = parseLocation(game.location);
+    const parsedLocation = parseLocation(game.location);
+    const { venueName } = parsedLocation;
+    let { city, state } = parsedLocation;
+    // A home game whose LOCATION has no state ("Home Gym", or nothing at all) would get a venue
+    // with a null state, which the New England filter hides from every list.
+    if (matchup.isHome && !state) {
+      city = city ?? school.city;
+      state = school.state;
+    }
     const opponent = await findSchoolByName(matchup.opponentName);
 
     // Second meet-detection path (see looksLikeMeetName's comment): some schools' feeds
@@ -227,7 +235,7 @@ export async function ingestSchoolSport(school: School, sportSlug: string): Prom
       isExhibition: matchup.isExhibition,
       ...linkFields,
       ...scoreFields,
-    });
+    }, { isHomeFeed: matchup.isHome, feedStarts: rawGames.map((g) => g.start) });
 
     if (result === "inserted") inserted++;
     else updated++;

@@ -6,6 +6,7 @@ import {
   parsePrestoMatchup,
   parsePrestoLocation,
   parsePrestoSpecialEventInfo,
+  absoluteUrl,
 } from "./normalize";
 import {
   deriveSeason,
@@ -197,12 +198,12 @@ export async function ingestSchoolPresto(school: School): Promise<PrestoIngestRe
       sourceEventId: game.uid,
       dedupeKey,
       opponentNameRaw: opponent ? null : opponentName,
-      sourceUrl: game.url ? `https://${hostname}${game.url}` : null,
+      sourceUrl: absoluteUrl(game.url, hostname),
       // No structured "Tickets:/TV:/Streaming Video:" lines in Presto's DESCRIPTION the way
       // SIDEARM has (confirmed - it's just a plain restatement of the summary) - ticketUrl/
       // streaming fields intentionally left unset, not force-parsed from something that
       // isn't there.
-    });
+    }, { isHomeFeed: matchup.isHome, feedStarts: rawGames.filter((g) => g.category === game.category).map((g) => g.start) });
 
     if (result === "inserted") inserted++;
     else updated++;

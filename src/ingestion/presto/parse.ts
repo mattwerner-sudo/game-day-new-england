@@ -1,4 +1,5 @@
 import ical, { VEvent } from "node-ical";
+import { icsDate } from "../icsDate";
 
 export interface RawPrestoGame {
   uid: string;
@@ -33,8 +34,8 @@ export function parsePrestoIcsEvents(icsText: string): RawPrestoGame[] {
     games.push({
       uid: entry.uid,
       summary: String(entry.summary),
-      start: new Date(entry.start as unknown as string | number | Date),
-      end: entry.end ? new Date(entry.end as unknown as string | number | Date) : null,
+      start: icsDate(entry.start),
+      end: entry.end ? icsDate(entry.end) : null,
       location: entry.location ? String(entry.location) : null,
       description: entry.description ? String(entry.description) : null,
       url: entry.url ? String(entry.url) : null,
