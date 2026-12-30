@@ -4766,3 +4766,16 @@ blocking, one redirect) - not checked in a real browser.
   `schoolAliases.ts` entries or exact-match-first).
 - Stale and time-TBA rows linger beside corrected ones (Norwich hockey shows 7 PM; feed says 4 PM).
 - Some Presto `sourceUrl`s are doubled: `https://hosthttps://other-host/...`.
+
+**Same day, continued - generator rebuilt after an independent review, beehiiv set up.** The
+first version above filtered database rows and capped each state, and was missing about half the
+weekend (BU at UMass and every Sunday game). `scripts/newsletter.ts` now reads every school's full
+calendar (`/calendar.ashx/calendar.ics` with no sport_id; Presto composite), caches feeds for 6h
+in `newsletter/.cache/`, lists every Division I game it finds plus a selection of D2/D3, treats
+NEWHA women's hockey as D1, and flags times the two schools disagree on. Jan 8-10: 182 games.
+Still not covered: Fitchburg State, MCLA, VTSU Johnson (feeds unavailable), and schools absent
+from the seed list (e.g. Framingham, Salem, Worcester, Westfield State, Mass Maritime, Post,
+Bridgeport). Presto's bot challenge is intermittent - not bypassed.
+
+beehiiv publication "Game Day New England" created by the founder; a draft post exists. The
+browser pane can't paste, so the founder pastes the issue (rich HTML on the clipboard).
