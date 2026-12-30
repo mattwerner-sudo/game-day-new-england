@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { NEWSLETTER_URL } from "@/lib/newsletter";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="mt-auto border-t border-zinc-200 bg-zinc-50 px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-black">
           <p className="flex justify-center gap-4">
             <a
-              href="https://matthews-newsletter-0d5820.beehiiv.com/subscribe"
+              href={NEWSLETTER_URL}
               className="font-medium text-orange-600 hover:underline dark:text-orange-400"
             >
               Get the weekly newsletter

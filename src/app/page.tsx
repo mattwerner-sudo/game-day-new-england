@@ -1,3 +1,4 @@
+import { NEWSLETTER_URL } from "@/lib/newsletter";
 import Link from "next/link";
 import {
   getFilteredEvents,
@@ -67,6 +68,7 @@ function HiddenFilterFields({
 export const metadata = { alternates: { canonical: `${process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000"}/` } };
 
 export default async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const alertsReady = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
   logPageView("/");
   const params = await searchParams;
   const anchorDate = parseDateParam(params.date);
@@ -121,12 +123,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
             >
               🏆 Game Day New England
             </Link>
-            <Link
-              href="/sign-up"
+            {/* Alerts are only offered once email can actually be delivered. */}
+            <a
+              href={alertsReady ? "/sign-up" : NEWSLETTER_URL}
               className="text-sm font-medium text-orange-600 hover:underline dark:text-orange-400"
             >
-              Follow your school →
-            </Link>
+              {alertsReady ? "Follow your school →" : "Get the weekly newsletter →"}
+            </a>
           </div>
           <nav className="mt-1 flex gap-3 text-xs text-zinc-500 dark:text-zinc-400">
             <Link href="/schools" className="hover:text-orange-600 hover:underline dark:hover:text-orange-400">
