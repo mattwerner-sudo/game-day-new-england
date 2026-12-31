@@ -1,3 +1,4 @@
+import { sportTitleFromSummary } from "./normalize";
 import { describe, expect, it } from "vitest";
 import {
   computeDedupeKey,
@@ -286,5 +287,20 @@ describe("computeSpecialEventDedupeKey", () => {
     const a = computeSpecialEventDedupeKey({ startDatetime: new Date("2026-10-17T09:00:00Z"), sport: "rowing", gender: "womens", eventName: "Head of the Charles" });
     const b = computeSpecialEventDedupeKey({ startDatetime: new Date("2026-10-17T21:00:00Z"), sport: "rowing", gender: "womens", eventName: "Head of the Charles" });
     expect(a).toBe(b);
+  });
+});
+
+describe("sportTitleFromSummary", () => {
+  it("reads the sport from a combined-calendar title", () => {
+    expect(sportTitleFromSummary("[W] Holy Cross Women's Basketball at Sacred Heart", "Holy Cross Athletics")).toBe(
+      "Women's Basketball"
+    );
+    expect(sportTitleFromSummary("Keene State College  Women's Ice Hockey vs Plymouth State", "Keene State College  Athletics")).toBe(
+      "Women's Ice Hockey"
+    );
+  });
+  it("gives up without vs/at or the school prefix", () => {
+    expect(sportTitleFromSummary("Simmons University Track & Field Season-Opener", "Simmons University Athletics")).toBeNull();
+    expect(sportTitleFromSummary("Banquet at noon", "Holy Cross Athletics")).toBeNull();
   });
 });

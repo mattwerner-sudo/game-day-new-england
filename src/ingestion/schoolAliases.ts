@@ -8,6 +8,11 @@
  */
 export const SCHOOL_NAME_ALIASES: Record<string, string> = {
   massachusetts: "University of Massachusetts Amherst",
+  "bridgewater state college": "Bridgewater State University",
+  "fitchburg state college": "Fitchburg State University",
+  "framingham state college": "Framingham State University",
+  "salem state college": "Salem State University",
+  "worcester state college": "Worcester State University",
   "university of massachusetts": "University of Massachusetts Amherst",
   umass: "University of Massachusetts Amherst",
   "umass amherst": "University of Massachusetts Amherst",

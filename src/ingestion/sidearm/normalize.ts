@@ -368,7 +368,7 @@ export function parseMatchup(summary: string): ParsedMatchup | null {
 // opponent name essentially never contains these words, while every confirmed real meet name
 // in this data does.
 const MEET_NAME_PATTERN =
-  /\b(championships?|invitational|classic|regionals?|nationals?|open|relays?|tournament|qualifiers?|multis?|round.?robin|festival|shootout|meet|challenge)\b/i;
+  /\b(championships?|invitational|classic|regionals?|nationals?|open|relays?|carnival|tournament|qualifiers?|multis?|round.?robin|festival|shootout|meet|challenge)\b/i;
 
 export function looksLikeMeetName(name: string): boolean {
   return MEET_NAME_PATTERN.test(name);
@@ -480,4 +480,18 @@ export function computeSpecialEventDedupeKey(params: {
     params.gender,
     normalizeForKey(params.eventName),
   ].join("|");
+}
+
+/**
+ * In a school's combined calendar the sport is only in the title: "[W] Holy Cross Women's
+ * Basketball at Sacred Heart". Returns "Women's Basketball", or null when the entry has no
+ * "vs"/"at" to show where the sport name ends.
+ */
+export function sportTitleFromSummary(summary: string, calendarName: string): string | null {
+  const squeeze = (value: string) => value.replace(/\s+/g, " ").trim();
+  const school = squeeze(calendarName).replace(/ Athletics$/i, "");
+  const text = squeeze(summary.replace(/^\[[^\]]*\]\s*/, ""));
+  if (!school || !text.toLowerCase().startsWith(`${school.toLowerCase()} `)) return null;
+  const title = text.slice(school.length + 1).match(/^(.+?)\s+(?:vs\.?|at)\s+/i)?.[1];
+  return title && title.length <= 60 ? title : null;
 }

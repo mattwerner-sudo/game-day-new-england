@@ -86,6 +86,8 @@ async function getFilteredEventsUncached(
     lt(events.startDatetime, end),
     // Product scope: New England only, always - not conditional on the state filter.
     inArray(venues.state, NE_STATES),
+    // A team listed against itself is a misread feed entry, never a game.
+    sql`(${events.homeTeamId} is null or ${events.awayTeamId} is null or ${events.homeTeamId} <> ${events.awayTeamId})`,
   ];
 
   if (filters.sport) conditions.push(eq(events.sport, filters.sport));

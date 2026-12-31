@@ -9,3 +9,11 @@ export async function fetchIcsFeed(hostname: string, sportId: number): Promise<s
   }
   return res.text();
 }
+
+/** The school's whole calendar, every sport - for sites that don't list their sports to us. */
+export async function fetchCombinedIcsFeed(hostname: string): Promise<string> {
+  const url = `https://${hostname}/calendar.ashx/calendar.ics`;
+  const res = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`Failed to fetch combined ICS feed for ${hostname}: ${res.status}`);
+  return res.text();
+}

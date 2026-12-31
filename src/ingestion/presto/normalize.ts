@@ -28,6 +28,8 @@ export interface ParsedPrestoMatchup {
   isHome: boolean;
   opponentName: string;
   isNeutralSite: boolean;
+  /** The other name in a "vs." title: the real opponent when `opponentName` turns out to be us. */
+  otherName?: string;
 }
 
 /**
@@ -64,9 +66,9 @@ export function parsePrestoMatchup(summary: string, hasLocation: boolean): Parse
   if (vsMatch) {
     if (hasLocation) {
       // Neutral site - see point 3 above on why this specific assumption is lower-confidence.
-      return { isHome: false, opponentName: vsMatch[2].trim(), isNeutralSite: true };
+      return { isHome: false, opponentName: vsMatch[2].trim(), isNeutralSite: true, otherName: vsMatch[1].trim() };
     }
-    return { isHome: true, opponentName: vsMatch[1].trim(), isNeutralSite: false };
+    return { isHome: true, opponentName: vsMatch[1].trim(), isNeutralSite: false, otherName: vsMatch[2].trim() };
   }
 
   return null; // multi-team meets/invitationals etc. - same log-and-skip handling as SIDEARM

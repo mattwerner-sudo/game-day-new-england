@@ -1,4 +1,9 @@
-import { discoverSportSlugs, ingestSchoolSport, School } from "./sidearm/ingestSchool";
+import {
+  discoverSportSlugs,
+  ingestSchoolCombinedFeed,
+  ingestSchoolSport,
+  School,
+} from "./sidearm/ingestSchool";
 import { ingestSchoolPresto } from "./presto/ingestSchool";
 import { recordFeedHealth } from "./upsert";
 
@@ -42,24 +47,38 @@ export async function ingestOneSchool(school: School, sportSlugs?: string[]): Pr
     }
   }
 
-  let slugs: string[];
-  if (sportSlugs && sportSlugs.length > 0) {
-    slugs = sportSlugs;
-  } else {
+  let slugs: string[] = sportSlugs ?? [];
+  let discoveryError: string | null = null;
+  if (slugs.length === 0) {
     try {
       slugs = await discoverSportSlugs(hostname);
     } catch (err) {
-      // Pre-existing gap this fixes: discovery failing for one school (unreachable site,
-      // DNS issue, etc.) used to crash the whole --all run for every remaining school.
-      const message = (err as Error).message;
+      discoveryError = (err as Error).message;
+    }
+  }
+
+  console.log(`\n=== ${school.name} (${hostname}) — ${slugs.length} sport(s) ===`);
+
+  if (slugs.length === 0) {
+    // No sport list is not "no games": read the school's whole calendar instead.
+    try {
+      for (const result of await ingestSchoolCombinedFeed(school)) {
+        console.log(
+          `  combined                     "${result.sportTitle}" — fetched ${result.fetched}, ` +
+            `inserted ${result.inserted}, updated ${result.updated}, skipped ${result.skipped}`
+        );
+      }
+      await recordFeedHealth(school.id, "discovery", { success: true });
+      await recordFeedHealth(school.id, "composite", { success: true });
+      return { schoolName: school.name, ok: true, errors: [] };
+    } catch (err) {
+      const message = [discoveryError, (err as Error).message].filter(Boolean).join("; ");
       console.error(`  [error] sport discovery failed for ${hostname}: ${message}`);
       // Recorded so the cron's stalest-first order doesn't retry a dead site first forever.
       await recordFeedHealth(school.id, "discovery", { success: false, error: message });
       return { schoolName: school.name, ok: false, errors: [`discovery: ${message}`] };
     }
   }
-
-  console.log(`\n=== ${school.name} (${hostname}) — ${slugs.length} sport(s) ===`);
   await recordFeedHealth(school.id, "discovery", { success: true });
 
   for (const slug of slugs) {

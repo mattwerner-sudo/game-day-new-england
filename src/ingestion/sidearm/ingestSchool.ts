@@ -1,6 +1,6 @@
-import { fetchSportMeta } from "./discover";
-import { fetchIcsFeed } from "./feed";
-import { parseIcsEvents } from "./parse";
+import { fetchSportMeta, SidearmSportMeta } from "./discover";
+import { fetchCombinedIcsFeed, fetchIcsFeed } from "./feed";
+import { parseIcsEvents, RawIcsGame } from "./parse";
 import {
   genderFromCode,
   sportNameFromTitle,
@@ -15,6 +15,7 @@ import {
   parseTicketUrl,
   parseStreamingInfo,
   isFeedStale,
+  sportTitleFromSummary,
 } from "./normalize";
 import { getTeamOverride } from "./conferenceOverrides";
 import { findSchoolByName, upsertTeam, upsertVenue, upsertEvent, upsertSpecialEvent } from "../upsert";
@@ -58,7 +59,47 @@ export async function ingestSchoolSport(school: School, sportSlug: string): Prom
   }
 
   const icsText = await fetchIcsFeed(hostname, meta.sportId);
-  const rawGames = parseIcsEvents(icsText);
+  return ingestSportGames(school, sportSlug, meta, parseIcsEvents(icsText));
+}
+
+/**
+ * For sites whose sport pages can't be listed (or listed none today): one calendar covering
+ * every sport, split by the sport named in each title. Meets without "vs"/"at" are skipped.
+ */
+export async function ingestSchoolCombinedFeed(school: School): Promise<IngestResult[]> {
+  const icsText = await fetchCombinedIcsFeed(hostnameFromUrl(school.websiteUrl));
+  const calendarName = icsText.match(/^X-WR-CALNAME:(.*)$/m)?.[1]?.trim() ?? "";
+  const bySport = new Map<string, RawIcsGame[]>();
+  for (const game of parseIcsEvents(icsText)) {
+    const title = sportTitleFromSummary(game.summary, calendarName);
+    if (!title) continue;
+    bySport.set(title, [...(bySport.get(title) ?? []), game]);
+  }
+  if (bySport.size === 0) throw new Error(`no games found in the combined calendar`);
+
+  const results: IngestResult[] = [];
+  for (const [title, games] of bySport) {
+    const meta: SidearmSportMeta = {
+      sportId: 0,
+      title,
+      genderCode: /^women/i.test(title) ? "f" : /^men/i.test(title) ? "m" : "",
+      slug: "combined",
+      ticketUrlsByGameId: new Map(),
+      gameResultsByGameId: new Map(),
+    };
+    if (isOutOfScopeSport(title)) continue;
+    results.push(await ingestSportGames(school, meta.slug, meta, games));
+  }
+  return results;
+}
+
+async function ingestSportGames(
+  school: School,
+  sportSlug: string,
+  meta: SidearmSportMeta,
+  rawGames: RawIcsGame[]
+): Promise<IngestResult> {
+  const hostname = hostnameFromUrl(school.websiteUrl);
 
   const mostRecentStart = rawGames.reduce<Date | null>(
     (latest, g) => (!latest || g.start > latest ? g.start : latest),

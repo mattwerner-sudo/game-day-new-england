@@ -134,7 +134,16 @@ export async function ingestSchoolPresto(school: School): Promise<PrestoIngestRe
       ownTeamIds.set(teamKey, ownTeamId);
     }
 
-    const opponent = await findSchoolByName(matchup.opponentName);
+    let opponent = await findSchoolByName(matchup.opponentName);
+    // Some schools write home games "Them vs. Us" with a location, which reads as neutral-site.
+    if (opponent?.id === school.id && matchup.otherName) {
+      matchup = { isHome: true, opponentName: matchup.otherName, isNeutralSite: false };
+      opponent = await findSchoolByName(matchup.opponentName);
+    }
+    if (opponent?.id === school.id) {
+      skipped++;
+      continue;
+    }
 
     // Second meet-detection path (see looksLikeMeetName's comment on the SIDEARM side, and
     // sidearm/ingestSchool.ts's mirror of this same check): some Presto meets also run
@@ -168,9 +177,10 @@ export async function ingestSchoolPresto(school: School): Promise<PrestoIngestRe
       state = loc.state;
       homeSchoolId = null;
     } else if (matchup.isHome) {
-      venueName = "TBD";
-      city = school.city;
-      state = school.state;
+      const loc = parsePrestoLocation(game.location);
+      venueName = loc.venueName;
+      city = loc.city ?? school.city;
+      state = loc.state ?? school.state;
       homeSchoolId = school.id;
     } else {
       venueName = "TBD";
