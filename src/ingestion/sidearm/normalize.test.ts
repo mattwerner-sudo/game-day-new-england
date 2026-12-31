@@ -340,3 +340,9 @@ describe("genderCodeFromTitle", () => {
     expect(genderForSport("volleyball", genderFromCode(genderCodeFromTitle("Volleyball")))).toBe("womens");
   });
 });
+
+describe("normalizeState with a trailing note", () => {
+  it("reads the state and drops the note", () => {
+    expect(normalizeState("Mass. (Hosted by Emmanuel)")).toBe("MA");
+  });
+});

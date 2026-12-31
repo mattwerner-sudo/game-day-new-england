@@ -190,8 +190,10 @@ const STATE_ALIASES: Record<string, string> = {
 };
 
 export function normalizeState(raw: string): string {
-  const cleaned = raw.replace(/\./g, " ").replace(/\s+/g, " ").trim().toLowerCase();
-  return STATE_ALIASES[cleaned] ?? raw.replace(/\./g, "").trim().toUpperCase();
+  // "Mass. (Hosted by Emmanuel)": the note after the state isn't part of it.
+  const state = raw.replace(/\s*\(.*$/, "");
+  const cleaned = state.replace(/\./g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  return STATE_ALIASES[cleaned] ?? state.replace(/\./g, "").trim().toUpperCase();
 }
 
 export interface ParsedLocation {

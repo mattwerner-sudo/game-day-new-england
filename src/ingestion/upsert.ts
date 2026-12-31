@@ -5,6 +5,7 @@ import { resolveSchool } from "./schoolNames";
 import { etDayWindow, pickRowToReschedule, rescheduleAction } from "./reschedule";
 import { sportFamily } from "./sportFamily";
 import { keyedLock } from "./concurrency";
+import { NE_STATES } from "../db/dateRange";
 
 const eventLock = keyedLock();
 const venueLock = keyedLock();
@@ -87,8 +88,10 @@ async function writeVenue(
 
   const existing = await db.select({ id: venues.id }).from(venues).where(whereClause).limit(1);
   if (existing[0]) {
-    // Backfill city/state on venue rows created before those columns existed.
-    await db.update(venues).set({ city, state }).where(eq(venues.id, existing[0].id));
+    // Backfill city/state, but never blank them: feeds sharing a venue name don't all give both.
+    if (city || state) {
+      await db.update(venues).set({ ...(city && { city }), ...(state && { state }) }).where(eq(venues.id, existing[0].id));
+    }
     return existing[0].id;
   }
 
@@ -313,14 +316,24 @@ export interface SpecialEventUpsertInput {
  * for the shared fields (venue, division, etc.) - acceptable since those should be the same
  * real meet regardless of which participating school's feed is read first.
  */
+function isNewEngland(state: string | null | undefined): boolean {
+  return (NE_STATES as readonly string[]).includes(state ?? "");
+}
+
 export async function upsertSpecialEvent(data: SpecialEventUpsertInput): Promise<"inserted" | "updated"> {
   return eventLock(data.dedupeKey, () => writeSpecialEvent(data));
 }
 
 async function writeSpecialEvent(data: SpecialEventUpsertInput): Promise<"inserted" | "updated"> {
   const existing = await db
-    .select({ id: events.id, participatingSchoolIds: events.participatingSchoolIds })
+    .select({
+      id: events.id,
+      participatingSchoolIds: events.participatingSchoolIds,
+      venueId: events.venueId,
+      venueState: venues.state,
+    })
     .from(events)
+    .leftJoin(venues, eq(events.venueId, venues.id))
     .where(eq(events.dedupeKey, data.dedupeKey))
     .limit(1);
 
@@ -331,6 +344,12 @@ async function writeSpecialEvent(data: SpecialEventUpsertInput): Promise<"insert
         ...(data.participatingSchoolId ? [data.participatingSchoolId] : []),
       ])
     );
+    // One row serves every school at the meet, and some list no usable location. Keep the one
+    // that puts the meet in New England, or the site would hide it from all of them.
+    const [incoming] = data.venueId
+      ? await db.select({ state: venues.state }).from(venues).where(eq(venues.id, data.venueId)).limit(1)
+      : [];
+    const keepVenue = isNewEngland(existing[0].venueState) && !isNewEngland(incoming?.state);
     await db
       .update(events)
       .set({
@@ -340,7 +359,7 @@ async function writeSpecialEvent(data: SpecialEventUpsertInput): Promise<"insert
         season: data.season,
         division: data.division,
         eventName: data.eventName,
-        venueId: data.venueId,
+        venueId: keepVenue ? existing[0].venueId : data.venueId,
         participatingSchoolIds: merged,
         startDatetime: data.startDatetime,
         endDatetime: data.endDatetime,
