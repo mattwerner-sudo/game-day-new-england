@@ -77,6 +77,11 @@ export const SCHOOL_NAME_ALIASES: Record<string, string> = {
   "vtsu johnson": "Vermont State University-Johnson",
   "vermont state johnson": "Vermont State University-Johnson",
   "vermont state university johnson": "Vermont State University-Johnson",
+  // Presto feeds tag the state with no brackets: "Saint Joseph CT".
+  "saint joseph ct": "University of Saint Joseph",
+  "saint josephs ct": "University of Saint Joseph",
+  "saint joseph me": "Saint Joseph's College of Maine",
+  "saint josephs me": "Saint Joseph's College of Maine",
   "jwu providence": "Johnson & Wales University (Providence)",
   "johnson & wales": "Johnson & Wales University (Providence)",
   "johnson & wales university": "Johnson & Wales University (Providence)",

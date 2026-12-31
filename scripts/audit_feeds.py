@@ -433,8 +433,15 @@ def describe_game(game):
     return f'{game["school"]}: {when} "{game["summary"]}" [{game["location"]}]'
 
 
+def sport_family(sport):
+    """Port of src/ingestion/sportFamily.ts: "swimming" and "swimming and diving" are one sport."""
+    name = re.sub(r"\b(indoor|outdoor)\b|\band diving\b", "", sport.lower().replace("&", "and"))
+    name = " ".join(name.split())
+    return "rowing" if name == "crew" else name
+
+
 def same_kind(game, row):
-    if game["sport"] != row["sport"]:
+    if sport_family(game["sport"]) != sport_family(row["sport"]):
         return False
     return game["gender"] is None or row["gender"] in (game["gender"], "coed")
 

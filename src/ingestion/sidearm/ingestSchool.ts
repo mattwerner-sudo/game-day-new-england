@@ -17,6 +17,7 @@ import {
   isFeedStale,
   sportTitleFromSummary,
   genderForSport,
+  genderCodeFromTitle,
 } from "./normalize";
 import { getTeamOverride } from "./conferenceOverrides";
 import { findSchoolByName, upsertTeam, upsertVenue, upsertEvent, upsertSpecialEvent } from "../upsert";
@@ -87,7 +88,7 @@ export async function ingestSchoolCombinedFeed(
     const meta: SidearmSportMeta = {
       sportId: 0,
       title,
-      genderCode: /^women/i.test(title) ? "f" : /^men/i.test(title) ? "m" : "",
+      genderCode: genderCodeFromTitle(title),
       slug: "combined",
       ticketUrlsByGameId: new Map(),
       gameResultsByGameId: new Map(),
@@ -120,7 +121,7 @@ async function ingestSportGames(
   }
 
   const sport = sportNameFromTitle(meta.title);
-  const gender = genderForSport(sport, genderFromCode(meta.genderCode));
+  const gender = genderForSport(sport, genderFromCode(meta.genderCode || genderCodeFromTitle(meta.title)));
   const ownOverride = getTeamOverride(school.name, sport, gender);
   const ownTeamId = await upsertTeam(school.id, sport, gender, ownOverride);
 

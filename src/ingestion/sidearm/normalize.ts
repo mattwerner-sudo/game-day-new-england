@@ -10,6 +10,11 @@ export function genderFromCode(code: string): "mens" | "womens" | "coed" {
   return "coed";
 }
 
+/** Some sport pages state no gender; the title ("Men's Volleyball") still does. */
+export function genderCodeFromTitle(title: string): "m" | "f" | "" {
+  return /^women/i.test(title) ? "f" : /^men/i.test(title) ? "m" : "";
+}
+
 /**
  * Sports listings this project explicitly doesn't cover ([Section 3](../../../CLAUDE.md) -
  * "Not covering club or intramural sports - varsity only"). Confirmed via real data that

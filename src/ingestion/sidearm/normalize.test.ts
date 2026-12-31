@@ -1,4 +1,4 @@
-import { genderForSport, parseSpecialEventName } from "./normalize";
+import { genderForSport, parseSpecialEventName, genderCodeFromTitle } from "./normalize";
 import { sportTitleFromSummary } from "./normalize";
 import { describe, expect, it } from "vitest";
 import {
@@ -331,5 +331,12 @@ describe("parseSpecialEventName title variants", () => {
   it("accepts a title without the sport's qualifier, or with & for and", () => {
     expect(parseSpecialEventName("Bates College  Men's Track and Field  Bates Invitational", "Bates College", "Men's Track and Field (Indoor & Outdoor)")).toBe("Bates Invitational");
     expect(parseSpecialEventName("Smith College Swimming & Diving Mount Holyoke Invite", "Smith College", "Swimming and Diving")).toBe("Mount Holyoke Invite");
+  });
+});
+
+describe("genderCodeFromTitle", () => {
+  it("keeps men's volleyball out of the women's schedule", () => {
+    expect(genderForSport("volleyball", genderFromCode(genderCodeFromTitle("Men's Volleyball")))).toBe("mens");
+    expect(genderForSport("volleyball", genderFromCode(genderCodeFromTitle("Volleyball")))).toBe("womens");
   });
 });
