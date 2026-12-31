@@ -4839,3 +4839,34 @@ schools; email sign-up cannot send until `EMAIL_FROM` (a domain we own) and Rese
 Vercel; `LEGAL_ENTITY_NAME` and `MAILING_ADDRESS` are Vercel env vars, never in this public repo;
 no terms page. Newsletter issue for 2027-01-07 is a beehiiv draft, unsent.
 Pre-repair backups are in `~/gdne-backups/` (outside the repo).
+
+## 74. Session log: 2026-12-30 (late) — audit round two, links, logos. PAUSED HERE
+
+**Audit:** day-by-day upcoming coverage 94.0% -> 96.7% (same-data rescoring after fixing the
+checker's "Swimming" vs "Swimming and Diving" false misses accounts for 0.3 of that). Missing 356
+-> 173, listings no school backs up 141 -> 30. **That was measured before the meet bug below; the
+final audit after the repair import has not been run.**
+
+**Fixed:** "delisted" status hides games no calendar lists (`scripts/mark-delisted.ts`, run after a
+full import; reversible; games only); men's volleyball filed as women's when a page states no
+gender; "Saint Joseph CT"; a shared meet row lost its New England venue to whichever school
+imported last (hid ~220 meets); the import no longer overwrites a ticket/video link with null.
+
+**Links and logos:** +118 single-game ticket links, +461 video links, 29 broken ones cleared; every
+school has a logo (20 Presto schools hotlinked from conference or opponent sites; local copies in
+`school-logos/`, git-ignored). Finders: `scripts/links/` (dry run by default). Their outputs,
+including 84 school ticket pages and 77 channel pages, are in `~/gdne-backups/links-2026-12-30/`.
+
+**Newsletter:** beehiiv draft for Jan 7 unchanged and unsent (HTML block, fine while the Pro trial
+runs to 2027-01-13; 97 KB, Gmail clips near 102). The free plan has no HTML block: open
+`newsletter/issues/<date>.paste.html` in your own browser, select all, copy, paste into a post
+(paste not yet tested). New builds cap each state at 10 games.
+
+**Resume here:** (1) the last full import was stopped at 74/105 when the founder quit; rerun
+`scripts/ingest.ts --all` or check the 05:00 cron did it. (2) `audit_feeds.py --refresh
+--refresh-api`, then `mark-delisted.ts` (dry run first), then audit again and confirm missing is
+back near 173. (3) Confirm ticket/video counts held (749 / ~3,700 upcoming games).
+
+**Open:** 275 "Buy Tickets" buttons go to a generic page (50 have a single-game link); founder to
+test the free-plan paste; Vercel `EMAIL_FROM`/Resend, `LEGAL_ENTITY_NAME`, `MAILING_ADDRESS`; no
+terms page. Do not work around sites that block automated requests.
