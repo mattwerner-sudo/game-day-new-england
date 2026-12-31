@@ -25,8 +25,10 @@ import { getSchoolLogoUrl } from "../src/lib/schoolLogo";
 const SITE = "https://game-day-new-england.vercel.app";
 const UA = "Mozilla/5.0 (compatible; gdne-newsletter/1.0)";
 const STATES = [["MA", "Massachusetts"], ["CT", "Connecticut"], ["RI", "Rhode Island"], ["NH", "New Hampshire"], ["VT", "Vermont"], ["ME", "Maine"]] as const;
-// Every Division I game is listed; this caps only the Division II and III games per state.
+// Division II and III games shown per state, inside the overall per-state cap.
 const SMALL_PER_STATE = 2;
+/** Gmail clips mail around 102 KB, hiding the unsubscribe footer; long state lists get us there. */
+const MAX_PER_STATE = 10;
 const WOMENS_COLLEGES = new Set(["Smith College", "Wellesley College", "Mount Holyoke College", "Simmons University"]);
 // Hockey leagues the site's conference overrides don't carry. NEWHA is Division I-level women's
 // hockey (2026-27 members per newhaonline.com), even though most members are D2 schools.
@@ -461,9 +463,16 @@ async function render(friday: Date, games: Game[], failed: string[], editorial: 
   const featured = new Set([...marquee, ...gems]);
   const byState = STATES.map(([code, name]) => {
     const rest = games.filter((g) => g.state === code && !featured.has(g));
-    const shown = [...rest.filter((g) => g.division === "D1"), ...acrossDays(rest.filter((g) => g.division !== "D1"), SMALL_PER_STATE)]
-      .sort((a, b) => a.start.getTime() - b.start.getTime());
-    return shown.length ? `<h3>${name}</h3>\n<ul>\n${shown.map(line).join("\n")}\n</ul>` : "";
+    const smaller = acrossDays(rest.filter((g) => g.division !== "D1"), SMALL_PER_STATE);
+    const d1Here = acrossDays(rest.filter((g) => g.division === "D1"), MAX_PER_STATE - smaller.length);
+    const shown = [...d1Here, ...smaller].sort((a, b) => a.start.getTime() - b.start.getTime());
+    const more = rest.length - shown.length;
+    const rows = shown.map(line);
+    if (more > 0) {
+      const url = `${SITE}/?range=weekend&date=${dayKey(friday)}&state=${code}&utm_source=newsletter`;
+      rows.push(`<li>${link(url, `${more} more in ${name}`)}</li>`);
+    }
+    return rows.length ? `<h3>${name}</h3>\n<ul>\n${rows.join("\n")}\n</ul>` : "";
   }).join("\n");
 
   const day = spotlight(games);
@@ -486,7 +495,7 @@ ${day.list.map(line).join("\n")}
 </head><body>
 <h1>Game Day New England: ${range}</h1>
 <p>${esc(editorial.intro ?? `College ${sports.join(" and ")} close to home, from Division I to Division III.`)}</p>
-<p>Below: the Division I ${[...new Set(d1.map((g) => g.sport))].map((s) => (s === "ice hockey" ? "hockey" : s)).sort().reverse().join(" and ")} games we found, plus a selection from Divisions II and III. Times are Eastern.</p>
+<p>Below: the Division I ${[...new Set(d1.map((g) => g.sport))].map((s) => (s === "ice hockey" ? "hockey" : s)).sort().reverse().join(" and ")} highlights, plus a selection from Divisions II and III. Each state links to the rest. Times are Eastern.</p>
 <h2>Marquee Division I</h2>
 ${marquee.map((g) => card(g, games, editorial)).join("\n")}
 <h2>${gems.some((g) => g.division === "D2") ? "Division II and III picks" : "Division III picks"}</h2>
@@ -520,6 +529,19 @@ function toEmail(html: string): string {
   return `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#18181b;text-align:left">${body}</div>`;
 }
 
+/**
+ * For beehiiv's free plan, which has no HTML block: open this file in a browser, select all, copy
+ * and paste into the post editor. Only headings, text, lists and links survive that, so no logos.
+ */
+function toPaste(html: string, subject: string): string {
+  const body = html
+    .split("<body>")[1]
+    .split("</body>")[0]
+    .replace(/<h1>.*?<\/h1>\n?/, "")
+    .replace(/<p class="logos">.*?<\/p>\n?/g, "");
+  return `<!doctype html>\n<meta charset="utf-8">\n<title>${esc(subject)}</title>\n<body>${body}</body>\n`;
+}
+
 async function main() {
   const friday = parseDateParam(process.argv[2]);
   if (!friday || fmt(friday, { weekday: "short" }) !== "Fri") {
@@ -535,6 +557,7 @@ async function main() {
   const email = toEmail(html);
   writeFileSync(path.replace(/\.html$/, ".email.html"), email);
   console.log(`Email block: ${Math.round(Buffer.byteLength(email) / 1024)} KB`);
+  writeFileSync(path.replace(/\.html$/, ".paste.html"), toPaste(html, subject));
   console.log(`Wrote ${path} (${Math.round(Buffer.byteLength(html) / 1024)} KB)\nSubject: ${subject}\nGames found: ${games.length}`);
   const count = (f: (g: Game) => string) => Object.entries(games.reduce<Record<string, number>>((m, g) => ({ ...m, [f(g)]: (m[f(g)] ?? 0) + 1 }), {}));
   console.log("by day:", count((g) => fmt(g.start, { weekday: "short" })).join("  "));
