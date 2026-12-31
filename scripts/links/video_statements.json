@@ -1,0 +1,75 @@
+[
+ {
+  "school": "Johnson & Wales University (Providence)",
+  "sports": [
+   "basketball",
+   "field hockey",
+   "soccer",
+   "lacrosse",
+   "baseball",
+   "softball",
+   "volleyball",
+   "ice hockey",
+   "wrestling"
+  ],
+  "url": "https://fan.hudl.com/usa/ri/providence/organization/34370/johnson--wales",
+  "network": "Hudl",
+  "page": "https://providence.jwuathletics.com/sports/2023/6/28/streaming.aspx",
+  "quote": "broadcasts all home contests for the following sports"
+ },
+ {
+  "school": "Western Connecticut State University",
+  "sports": [
+   "baseball",
+   "soccer",
+   "basketball",
+   "softball",
+   "field hockey",
+   "football",
+   "ice hockey",
+   "track and field",
+   "lacrosse",
+   "volleyball"
+  ],
+  "url": "https://go.flocollege.com/teams/western-connecticut-state?sp=conf-partner-k7p2&utm_medium=partner&utm_source=multiple&utm_content=school-landing-page&utm_term=western-connecticut-state",
+  "network": "FloCollege",
+  "page": "https://westconnathletics.com/sports/2025/8/11/flosports-q-a.aspx",
+  "quote": "are regularly streamed live by the home institutions"
+ },
+ {
+  "school": "Brandeis University",
+  "sports": [
+   "soccer",
+   "volleyball",
+   "basketball",
+   "swimming",
+   "track and field",
+   "baseball",
+   "softball"
+  ],
+  "url": "https://flosports.link/3TONwQh",
+  "network": "FloCollege",
+  "page": "https://brandeisjudges.com/streaming",
+  "quote": "Live streams for ... baseball and softball are now on FloCollege"
+ },
+ {
+  "school": "Roger Williams University",
+  "sports": "all",
+  "url": "https://rwuhawks.com/sports/2015/10/7/live_video.aspx",
+  "network": null,
+  "page": "https://rwuhawks.com/sports/2015/10/7/live_video.aspx",
+  "quote": "live streams for all Roger Williams University Hawks hosted events"
+ },
+ {
+  "school": "Norwich University",
+  "sports": "all",
+  "except": [
+   "football",
+   "ice hockey"
+  ],
+  "url": "https://fan.hudl.com/usa/vt/northfield/organization/5631/norwich-university/video",
+  "network": "Hudl",
+  "page": "https://norwichathletics.com/sports/2025/7/11/athletic-livestreams.aspx",
+  "quote": "All home games for Norwich Athletics (excluding football and hockey) are streamed free of charge through Hudl"
+ }
+]

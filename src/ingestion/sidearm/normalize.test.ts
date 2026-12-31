@@ -1,4 +1,5 @@
 import { genderForSport, parseSpecialEventName, genderCodeFromTitle } from "./normalize";
+import { parseStreamingInfo as streamingOf } from "./normalize";
 import { sportTitleFromSummary } from "./normalize";
 import { describe, expect, it } from "vitest";
 import {
@@ -344,5 +345,11 @@ describe("genderCodeFromTitle", () => {
 describe("normalizeState with a trailing note", () => {
   it("reads the state and drops the note", () => {
     expect(normalizeState("Mass. (Hosted by Emmanuel)")).toBe("MA");
+  });
+});
+
+describe("parseStreamingInfo", () => {
+  it("does not treat a live-stats page as video", () => {
+    expect(streamingOf("Streaming Video: https://wheaton.edu/sidearmstats/baseball/summary").streamingVideoUrl).toBeNull();
   });
 });
