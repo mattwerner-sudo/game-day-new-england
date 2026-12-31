@@ -4817,3 +4817,25 @@ reconcile, cleanup) has **not** been run. Verdict of the review: not perfect. Op
 - Jan 7 issue: say "Division I hockey and basketball", drop "(schools disagree, check)", add the
   Xavier-Providence ticket link.
 
+
+## 73. Session log: 2026-12-30 — go-live fixes and data repair
+
+Against a day-by-day audit of school feeds (`scripts/audit_feeds.py`), upcoming-game coverage went
+from **36% to 94%**, wrong-school matches from 58 to 9, broken links from 58+ to 0.
+
+**Causes fixed:** nine SIDEARM sites returned an empty sport list and were counted as success
+(now read from the combined `calendar.ashx` feed, which also tops up partial lists); the "at" in
+"University of Maine at Farmington" was parsed as an away game; Presto "Them vs. Us" titles listed
+a school against itself; the same sport under different names overwrote or duplicated rows;
+Presto "coed" labels for football/softball/field hockey/baseball.
+
+**Display-time only, nothing deleted:** `notSuperseded` (queries.ts) hides a row whose feed entry
+was refreshed on another row; `collapseDuplicates` (db/collapse.ts) merges swapped home/away,
+spelling variants and leftover TBA copies. `cleanup-superseded.ts` can remove the hidden rows
+later (needs the founder's yes). The nightly reconcile cron still deletes orphan rows as before.
+
+**Still open:** ~6% of feed entries not matched (mostly meets); ~100 time differences between
+schools; email sign-up cannot send until `EMAIL_FROM` (a domain we own) and Resend are set in
+Vercel; `LEGAL_ENTITY_NAME` and `MAILING_ADDRESS` are Vercel env vars, never in this public repo;
+no terms page. Newsletter issue for 2027-01-07 is a beehiiv draft, unsent.
+Pre-repair backups are in `~/gdne-backups/` (outside the repo).
