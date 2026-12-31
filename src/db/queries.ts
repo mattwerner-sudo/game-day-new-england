@@ -75,6 +75,17 @@ export interface EventFilters {
   gender?: string;
 }
 
+/**
+ * Leaves out old copies: rows sharing a feed entry with one refreshed more recently (the entry
+ * moved, or once matched the wrong school). Each import writes only one row per entry.
+ */
+const notSuperseded = sql`${events.id} not in (
+  select id from (
+    select id, updated_at, max(updated_at) over (partition by source, source_event_id) as latest
+    from events where source in ('sidearm', 'presto') and start_datetime > now() - interval '120 days'
+  ) copies where latest - updated_at > interval '15 minutes'
+)`;
+
 async function getFilteredEventsUncached(
   range: DateRange,
   filters: EventFilters,
@@ -89,6 +100,7 @@ async function getFilteredEventsUncached(
     inArray(venues.state, NE_STATES),
     // A team listed against itself is a misread feed entry, never a game.
     sql`(${events.homeTeamId} is null or ${events.awayTeamId} is null or ${events.homeTeamId} <> ${events.awayTeamId})`,
+    notSuperseded,
   ];
 
   if (filters.sport) conditions.push(eq(events.sport, filters.sport));
