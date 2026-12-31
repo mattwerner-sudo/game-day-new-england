@@ -31,7 +31,8 @@ const bareHost = (url: string) => {
 };
 const finalOf = (url: string) => verified[url]?.finalUrl || url;
 const stateOf = (url: string) => verified[url]?.state ?? "unchecked";
-const https = (url: string) => url.replace(/^http:\/\//i, "https://");
+// https, on the public host: SIDEARM's feeds name the admin. one, which redirects the same way.
+const https = (url: string) => url.replace(/^http:\/\//i, "https://").replace(/^https:\/\/admin\./i, "https://");
 
 // A URL offered for games on two or more different days isn't a single-game page.
 const daysByUrl = new Map<string, Set<string>>();
