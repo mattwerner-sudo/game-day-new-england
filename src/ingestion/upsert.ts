@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { events, schools, teams, venues, feedHealth } from "../db/schema";
 import { resolveSchool } from "./schoolNames";
@@ -253,7 +253,7 @@ async function writeEvent(
             ...sameKind,
             gte(events.startDatetime, day.start),
             lt(events.startDatetime, day.end),
-            ne(events.status, "final")
+            notInArray(events.status, ["final", "delisted"])
           )
         );
     }

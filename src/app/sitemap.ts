@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/db/client";
 import { events } from "@/db/schema";
-import { gte } from "drizzle-orm";
+import { and, gte, ne } from "drizzle-orm";
 import { getFilterOptions } from "@/db/queries";
 import { slugify } from "@/lib/slug";
 
@@ -17,7 +17,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [upcoming, { schools, leagues }] = await Promise.all([
-    db.select({ id: events.id, startDatetime: events.startDatetime }).from(events).where(gte(events.startDatetime, new Date())),
+    db.select({ id: events.id, startDatetime: events.startDatetime }).from(events).where(and(gte(events.startDatetime, new Date()), ne(events.status, "delisted"))),
     getFilterOptions(),
   ]);
 

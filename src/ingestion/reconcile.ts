@@ -1,5 +1,5 @@
 import { alias } from "drizzle-orm/pg-core";
-import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { db } from "../db/client";
 import { events, gameFollows, fanAlertLog, teams, schools } from "../db/schema";
 
@@ -140,6 +140,7 @@ export async function reconcileOrphanedOpponents(options: { dryRun?: boolean } =
     .where(
       and(
         eq(events.type, "game"),
+        ne(events.status, "delisted"),
         isNotNull(events.opponentNameRaw),
         or(isNull(events.homeTeamId), isNull(events.awayTeamId))
       )
@@ -161,7 +162,8 @@ export async function reconcileOrphanedOpponents(options: { dryRun?: boolean } =
     .innerJoin(homeSchools, eq(homeTeams.schoolId, homeSchools.id))
     .innerJoin(awayTeams, eq(events.awayTeamId, awayTeams.id))
     .innerJoin(awaySchools, eq(awayTeams.schoolId, awaySchools.id))
-    .where(and(eq(events.type, "game"), isNotNull(events.homeTeamId), isNotNull(events.awayTeamId)));
+    // Never keep a hidden row in place of a visible one.
+    .where(and(eq(events.type, "game"), ne(events.status, "delisted"), isNotNull(events.homeTeamId), isNotNull(events.awayTeamId)));
 
   const result: ReconcileResult = { merged: [], skippedFollowed: [], skippedConcurrent: [] };
 

@@ -1,5 +1,5 @@
 import { alias } from "drizzle-orm/pg-core";
-import { and, arrayOverlaps, asc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, arrayOverlaps, asc, eq, gte, inArray, isNotNull, lt, or, sql, ne } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { db } from "./client";
 import { events, teams, schools, venues } from "./schema";
@@ -101,6 +101,8 @@ async function getFilteredEventsUncached(
     // A team listed against itself is a misread feed entry, never a game.
     sql`(${events.homeTeamId} is null or ${events.awayTeamId} is null or ${events.homeTeamId} <> ${events.awayTeamId})`,
     notSuperseded,
+    // No school calendar lists it any more (scripts/mark-delisted.ts).
+    ne(events.status, "delisted"),
   ];
 
   if (filters.sport) conditions.push(eq(events.sport, filters.sport));
