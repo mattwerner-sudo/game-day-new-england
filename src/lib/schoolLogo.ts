@@ -8,31 +8,57 @@
 const SIDEARM_LOGO_PATH = "/images/logos/site/site.png";
 
 /**
- * Presto has no equivalent universal path - each school uploads its own logo under its own
- * filename via its own admin panel, confirmed by checking several real Presto schools directly
- * (no shared convention the way SIDEARM's `site.png` is). Individually verified per school
- * instead, same allowlist discipline as VIVENU_TICKET_DOMAINS/SPECIAL_VENUES elsewhere in this
- * codebase - each entry below was confirmed via a direct fetch returning a real `image/*`
- * content-type (or the school's own `<meta name="profile-site-logo">` tag, where present) at
- * the exact URL listed, not guessed from a pattern.
+ * Presto has no equivalent universal path, and on 2026-12-30 every Presto school site in the
+ * `schools` table refused automated requests (403; Vermont State-Johnson's also 403), so none of
+ * their logos can be verified at the source. That block is deliberately not worked around.
+ * Each entry below is instead the same school's athletics mark as published openly elsewhere:
+ * its conference's site, the school's own .edu site (Elms), or the opponent listing on another
+ * school's athletics site. Every URL was fetched, confirmed to be a real image, and checked by eye.
  *
- * Several Presto schools sit behind an AWS WAF bot challenge that blocks even a real browser
- * render, not just a plain fetch (matches the same WAF issue already documented for feed
- * ingestion) - deliberately not pursued further, since defeating that would mean bypassing bot
- * detection. Those schools (Curry, Endicott, Suffolk, Wentworth, Lesley, Vermont State-Johnson)
- * simply have no logo here rather than a forced one. Repeated verification requests during
- * research also visibly triggered rate-limiting on a couple of the schools below (a previously-
- * clean fetch started returning the same WAF challenge on retry) - a reminder this shared
- * PrestoSports hosting infrastructure is sensitive to request volume; add new entries here
- * sparingly and manually, not via an automated per-school crawl.
+ * These are third-party copies, so they can lag behind a rebrand or move without notice -
+ * SchoolLogo.tsx hides an image that fails to load. Keys must match `schools.name` exactly.
  */
 const PRESTO_SCHOOL_LOGOS: Record<string, string> = {
-  "Bridgewater State University": "https://bsubears.com/assets/Primary_Logo_-_.5x.png",
-  "Central Connecticut State University": "https://ccsubluedevils.com/images/setup/Primary_Logo_-_-0.5x-.png",
-  "Albertus Magnus College": "https://albertusfalcons.com/images/setup/2025/Albertus_Falcon_Main_Logo-0.25x.png",
-  "Regis College": "https://goregispride.com/assets/site-logo.png",
-  "Mount Holyoke College": "https://athletics.mtholyoke.edu/images/setup/2024/logo-main.png",
-  "Lasell University": "https://laserpride.lasell.edu/images/setup/LasellUniversity_Logo_Primary.png",
+  "Albertus Magnus College":
+    "https://westconnathletics.com/images/2026/4/15/Albertus-Falcon-Shield-2-FC-ReversedAlbertus.png",
+  "Bridgewater State University":
+    "https://cnesports.org/images/logos/BSU.png",
+  "Central Connecticut State University":
+    "https://necsports.com/images/logos/Central-Connecticut-State.png",
+  "Curry College":
+    "https://cnesports.org/images/logos/cc%20ahtletics_updated%20July_2020.png",
+  "Elms College":
+    "https://www.elms.edu/wp-content/uploads/2022/12/blazer-ec-logo.png",
+  "Endicott College":
+    "https://cnesports.org/images/logos/g8.png",
+  "Fitchburg State University":
+    "https://littleeast.com/images/logos/Fitchburg-State.png",
+  "Framingham State University":
+    "https://athletics.wesleyan.edu/images/logos/Framingham_State.png",
+  "Lasell University":
+    "https://brandeisjudges.com/images/logos/Lasell-Lasers.png",
+  "Lesley University":
+    "https://nacathletics.com/images/logos/Lesley-University.png",
+  "Massachusetts College of Liberal Arts":
+    "https://fpuravens.com/images/logos/MILA-Logo.png",
+  "Mitchell College":
+    "https://gomonks.com/images/logos/SDS_Mitchell_Pri1_WhiteBg.png",
+  "Mount Holyoke College":
+    "https://newmacsports.com/images/2025/10/8/mhc_lyons_full_color_mascot_d_rgb.png",
+  "Regis College":
+    "https://goecsaints.com/images/logos/Regis_College.png",
+  "Salem State University":
+    "https://rivierathletics.com/images/logos/r9.png",
+  "Suffolk University":
+    "https://cnesports.org/images/logos/Suffolk-Rams.png",
+  "University of Saint Joseph":
+    "https://rivierathletics.com/images/logos/Blue_Jay_Logo-Head__Head_4C.png",
+  "Vermont State University-Johnson":
+    "https://nacathletics.com/images/logos/JOHNSON-BADGERS.png",
+  "Wentworth Institute of Technology":
+    "https://cnesports.org/images/logos/Westworth.png",
+  "Worcester State University":
+    "https://athletics.gordon.edu/images/logos/Worcester-State.png",
 };
 
 /**

@@ -44,3 +44,6 @@ next-env.d.ts
 
 # newsletter feed cache
 newsletter/.cache/
+
+# local copies of school logos (trademarks - never commit)
+/school-logos/

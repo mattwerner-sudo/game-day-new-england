@@ -38,6 +38,13 @@ export function SchoolLogo({
   if (!src || failed) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- unpredictable third-party domain per school, not a fit for next/image's allowlist
-    <img ref={imgRef} src={src} alt={alt} className={className} onError={() => setFailed(true)} />
+    <img
+      ref={imgRef}
+      src={src}
+      alt={alt}
+      // Several marks are near-black or deep purple and vanish on the dark background.
+      className={`${className ?? ""} dark:rounded-sm dark:bg-white`}
+      onError={() => setFailed(true)}
+    />
   );
 }
