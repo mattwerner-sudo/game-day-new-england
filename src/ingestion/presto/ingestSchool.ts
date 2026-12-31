@@ -14,6 +14,7 @@ import {
   computeSpecialEventDedupeKey,
   looksLikeMeetName,
   isOutOfScopeSport,
+  genderForSport,
 } from "../sidearm/normalize";
 import { findSchoolByName, upsertTeam, upsertVenue, upsertEvent, upsertSpecialEvent } from "../upsert";
 import type { School } from "../sidearm/ingestSchool";
@@ -98,7 +99,7 @@ export async function ingestSchoolPresto(school: School): Promise<PrestoIngestRe
       continue;
     }
     const sport = sportNameFromCategory(game.category);
-    const gender = genderFromCategory(game.category);
+    const gender = genderForSport(sport, genderFromCategory(game.category));
 
     let matchup = parsePrestoMatchup(game.summary, game.location !== null);
 

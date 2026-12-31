@@ -336,8 +336,10 @@ export interface ParsedMatchup {
  * ("vs Syracuse (exh.)"). Both are detected and stripped from the opponent name here rather
  * than left to pollute the display name or get silently lost.
  */
-export function parseMatchup(summary: string): ParsedMatchup | null {
-  const match = summary.match(/\s+(vs\.?|at)\s+(.+)$/i);
+export function parseMatchup(summary: string, ownName = ""): ParsedMatchup | null {
+  // "University of Maine at Farmington ... vs X": the "at" in our own name is not the matchup.
+  const title = ownName ? summary.replace(ownName, "") : summary;
+  const match = title.match(/\s+(vs\.?|at)\s+(.+)$/i);
   if (!match) return null;
 
   const [namePart, suffixPart] = match[2].split(/\s+-\s+/);
@@ -398,7 +400,7 @@ export function parseSpecialEventName(
   sportTitle: string
 ): string | null {
   const withoutIndex = summary.replace(/^\[[^\]]*\]\s*/, "");
-  const prefixPattern = new RegExp(`^${escapeRegex(schoolName)}\\s+${escapeRegex(sportTitle)}\\s+`, "i");
+  const prefixPattern = new RegExp(`^${escapeRegex(schoolName)}(?:\\s*\\([^)]*\\))?\\s+${escapeRegex(sportTitle)}\\s+`, "i");
   const match = withoutIndex.match(prefixPattern);
   if (!match) return null;
   const eventName = withoutIndex.slice(match[0].length).trim();
@@ -494,4 +496,15 @@ export function sportTitleFromSummary(summary: string, calendarName: string): st
   if (!school || !text.toLowerCase().startsWith(`${school.toLowerCase()} `)) return null;
   const title = text.slice(school.length + 1).match(/^(.+?)\s+(?:vs\.?|at)\s+/i)?.[1];
   return title && title.length <= 60 ? title : null;
+}
+
+/** Some feeds drop "Men's"/"Women's" where only one side plays the sport. Label those the same way everywhere. */
+export function genderForSport(
+  sport: string,
+  declared: "mens" | "womens" | "coed"
+): "mens" | "womens" | "coed" {
+  if (declared !== "coed") return declared;
+  if (sport === "football" || sport === "baseball") return "mens";
+  if (sport === "softball" || sport === "field hockey" || sport === "volleyball") return "womens";
+  return declared;
 }

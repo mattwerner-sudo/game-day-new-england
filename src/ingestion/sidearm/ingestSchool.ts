@@ -16,6 +16,7 @@ import {
   parseStreamingInfo,
   isFeedStale,
   sportTitleFromSummary,
+  genderForSport,
 } from "./normalize";
 import { getTeamOverride } from "./conferenceOverrides";
 import { findSchoolByName, upsertTeam, upsertVenue, upsertEvent, upsertSpecialEvent } from "../upsert";
@@ -42,6 +43,7 @@ export interface IngestResult {
   updated: number;
   skipped: number;
   meets: number;
+  uids?: string[]; // feed entries read, so the combined calendar only adds what's missing
 }
 
 /** Fetch + parse + normalize + dedupe + upsert one sport's real schedule for one school. */
@@ -66,16 +68,19 @@ export async function ingestSchoolSport(school: School, sportSlug: string): Prom
  * For sites whose sport pages can't be listed (or listed none today): one calendar covering
  * every sport, split by the sport named in each title. Meets without "vs"/"at" are skipped.
  */
-export async function ingestSchoolCombinedFeed(school: School): Promise<IngestResult[]> {
+export async function ingestSchoolCombinedFeed(
+  school: School,
+  alreadyRead: ReadonlySet<string> = new Set()
+): Promise<IngestResult[]> {
   const icsText = await fetchCombinedIcsFeed(hostnameFromUrl(school.websiteUrl));
   const calendarName = icsText.match(/^X-WR-CALNAME:(.*)$/m)?.[1]?.trim() ?? "";
   const bySport = new Map<string, RawIcsGame[]>();
   for (const game of parseIcsEvents(icsText)) {
     const title = sportTitleFromSummary(game.summary, calendarName);
-    if (!title) continue;
+    if (!title || alreadyRead.has(game.uid)) continue;
     bySport.set(title, [...(bySport.get(title) ?? []), game]);
   }
-  if (bySport.size === 0) throw new Error(`no games found in the combined calendar`);
+  if (bySport.size === 0 && alreadyRead.size === 0) throw new Error("no games found in the combined calendar");
 
   const results: IngestResult[] = [];
   for (const [title, games] of bySport) {
@@ -115,7 +120,7 @@ async function ingestSportGames(
   }
 
   const sport = sportNameFromTitle(meta.title);
-  const gender = genderFromCode(meta.genderCode);
+  const gender = genderForSport(sport, genderFromCode(meta.genderCode));
   const ownOverride = getTeamOverride(school.name, sport, gender);
   const ownTeamId = await upsertTeam(school.id, sport, gender, ownOverride);
 
@@ -152,7 +157,7 @@ async function ingestSportGames(
   }
 
   for (const game of rawGames) {
-    let matchup = parseMatchup(game.summary);
+    let matchup = parseMatchup(game.summary, school.name);
 
     if (!matchup) {
       const candidateName = parseSpecialEventName(game.summary, school.name, meta.title);
@@ -282,7 +287,7 @@ async function ingestSportGames(
     else updated++;
   }
 
-  return { sportSlug, sportTitle: meta.title, fetched: rawGames.length, inserted, updated, skipped, meets };
+  return { sportSlug, sportTitle: meta.title, fetched: rawGames.length, inserted, updated, skipped, meets, uids: rawGames.map((g) => g.uid) };
 }
 
 export { discoverSportSlugs } from "./discover";

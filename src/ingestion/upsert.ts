@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { events, schools, teams, venues, feedHealth } from "../db/schema";
 import { resolveSchool } from "./schoolNames";
@@ -236,7 +236,7 @@ async function writeEvent(
       awayTeamId: events.awayTeamId,
       opponentNameRaw: events.opponentNameRaw,
     };
-    const sameKind = [eq(events.type, "game"), eq(events.sport, data.sport), eq(events.gender, data.gender)];
+    const sameKind = [eq(events.type, "game"), eq(events.sport, data.sport), inArray(events.gender, [data.gender, "coed"])];
 
     // The same feed entry (same UID) at a new time or date, else the same matchup that day.
     let candidates = await db

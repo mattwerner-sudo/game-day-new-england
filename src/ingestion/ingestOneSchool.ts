@@ -81,6 +81,7 @@ export async function ingestOneSchool(school: School, sportSlugs?: string[]): Pr
   }
   await recordFeedHealth(school.id, "discovery", { success: true });
 
+  const alreadyRead = new Set<string>();
   for (const slug of slugs) {
     try {
       const result = await ingestSchoolSport(school, slug);
@@ -89,12 +90,28 @@ export async function ingestOneSchool(school: School, sportSlugs?: string[]): Pr
           `inserted ${result.inserted}, updated ${result.updated}, skipped ${result.skipped}` +
           (result.meets > 0 ? `, meets ${result.meets}` : "")
       );
+      result.uids?.forEach((uid) => alreadyRead.add(uid));
       await recordFeedHealth(school.id, slug, { success: true });
     } catch (err) {
       const message = (err as Error).message;
       console.error(`  [error] ${slug}: ${message}`);
       await recordFeedHealth(school.id, slug, { success: false, error: message });
       errors.push(`${slug}: ${message}`);
+    }
+  }
+
+  // Some sites list only part of their sports (Bentley leaves out hockey), so top up from the
+  // school's whole calendar. Skipped when specific sports were asked for.
+  if (!sportSlugs?.length) {
+    try {
+      for (const result of await ingestSchoolCombinedFeed(school, alreadyRead)) {
+        if (result.inserted + result.updated === 0) continue;
+        console.log(
+          `  combined top-up              "${result.sportTitle}" — inserted ${result.inserted}, updated ${result.updated}`
+        );
+      }
+    } catch (err) {
+      console.warn(`  [info] no combined calendar for ${hostname}: ${(err as Error).message}`);
     }
   }
 

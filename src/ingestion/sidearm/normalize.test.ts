@@ -1,3 +1,4 @@
+import { genderForSport, parseSpecialEventName } from "./normalize";
 import { sportTitleFromSummary } from "./normalize";
 import { describe, expect, it } from "vitest";
 import {
@@ -302,5 +303,26 @@ describe("sportTitleFromSummary", () => {
   it("gives up without vs/at or the school prefix", () => {
     expect(sportTitleFromSummary("Simmons University Track & Field Season-Opener", "Simmons University Athletics")).toBeNull();
     expect(sportTitleFromSummary("Banquet at noon", "Holy Cross Athletics")).toBeNull();
+  });
+});
+
+describe("parseMatchup with a school whose name contains 'at'", () => {
+  it("ignores the 'at' in the school's own name", () => {
+    const own = "University of Maine at Farmington";
+    expect(parseMatchup(`${own} Men's Basketball vs Thomas College`, own)).toMatchObject({ isHome: true, opponentName: "Thomas College" });
+    expect(parseMatchup(`${own} Men's Alpine Skiing at Sunday River`, own)).toMatchObject({ isHome: false, opponentName: "Sunday River" });
+  });
+});
+
+describe("genderForSport and school-name variants", () => {
+  it("labels one-sided sports the same from every feed", () => {
+    expect(genderForSport("field hockey", "coed")).toBe("womens");
+    expect(genderForSport("football", "coed")).toBe("mens");
+    expect(genderForSport("sailing", "coed")).toBe("coed");
+  });
+  it("reads a meet when the feed adds a state to the school's name", () => {
+    expect(
+      parseSpecialEventName("Wheaton College (MA) Men's Fencing  Conference Meet", "Wheaton College", "Men's Fencing")
+    ).toBe("Conference Meet");
   });
 });
