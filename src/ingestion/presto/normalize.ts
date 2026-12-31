@@ -132,10 +132,10 @@ export function parsePrestoLocation(location: string | null): ParsedPrestoLocati
   if (!location) return { venueName: "TBD", city: null, state: null };
   const parts = location.split(",").map((p) => p.trim()).filter(Boolean);
   if (parts.length >= 3) {
-    return { venueName: parts[0], city: parts[1], state: parts[2].toUpperCase() };
+    return { venueName: parts[0], city: parts[1], state: normalizeState(parts[2]) };
   }
   if (parts.length === 2) {
-    return { venueName: parts[0], city: null, state: parts[1].toUpperCase() };
+    return { venueName: parts[0], city: null, state: normalizeState(parts[1]) };
   }
   return { venueName: parts[0] ?? "TBD", city: null, state: null };
 }

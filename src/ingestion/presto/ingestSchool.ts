@@ -122,7 +122,8 @@ export async function ingestSchoolPresto(school: School): Promise<PrestoIngestRe
       // convention that an entry with no location is a normal (usually away) game.
       const resolvedAsSchool = await findSchoolByName(info.eventName);
       if (!resolvedAsSchool) {
-        await upsertMeet(info.eventName, game, sport, gender, info);
+        // The title only sometimes names a venue; the LOCATION field covers the rest.
+        await upsertMeet(info.eventName, game, sport, gender, info.state || !game.location ? info : parsePrestoLocation(game.location));
         continue;
       }
       matchup = { isHome: false, opponentName: info.eventName, isNeutralSite: false };

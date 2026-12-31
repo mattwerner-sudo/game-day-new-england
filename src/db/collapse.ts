@@ -22,6 +22,7 @@ interface Listed {
 }
 
 const canonical = new Map<string, string>();
+const canonicalNames = new Set<string>(SCHOOLS_SEED.map((s) => s.name));
 function schoolKey(name: string): string {
   let key = canonical.get(name);
   if (key === undefined) {
@@ -43,27 +44,55 @@ function score(e: Listed): number {
   );
 }
 
+/** "Saint Joseph's" beside "Saint Joseph's College of Maine": a short form we couldn't pin down. */
+function shortFor(a: string, b: string): boolean {
+  return !canonicalNames.has(a) && normalizeSchoolName(b).startsWith(`${normalizeSchoolName(a)} `);
+}
+
+/** Two listings on one day that start together and name the same two sides. */
+function sameGame(a: Listed, b: Listed): boolean {
+  if (Math.abs(a.startDatetime.getTime() - b.startDatetime.getTime()) > 15 * 60_000) return false;
+  const sides = (e: Listed) => [e.homeSchoolName!, e.awaySchoolName!].map(schoolKey);
+  const [x, y] = sides(a);
+  const theirs = sides(b);
+  return theirs.some((shared, i) => {
+    const other = theirs[1 - i];
+    const match = shared === x ? y : shared === y ? x : null;
+    return match !== null && (match === other || shortFor(match, other) || shortFor(other, match));
+  });
+}
+
 export function collapseDuplicates<T extends Listed>(events: T[]): T[] {
   const matchup = (e: T) =>
     e.type === "game" && e.homeSchoolName && e.awaySchoolName
       ? [sportFamily(e.sport), e.gender, ...[e.homeSchoolName, e.awaySchoolName].map(schoolKey).sort()].join("|")
       : null;
 
-  const best = new Map<string, T>();
   const timedDays = new Set<string>();
+  const byDay = new Map<string, T[]>();
   for (const e of events) {
     const game = matchup(e);
     if (!game) continue;
-    if (!isTimeTba(e.startDatetime)) timedDays.add(`${game}|${toDateParam(e.startDatetime)}`);
-    const key = `${game}|${e.startDatetime.getTime()}`;
-    const current = best.get(key);
-    if (!current || score(e) > score(current)) best.set(key, e);
+    const day = toDateParam(e.startDatetime);
+    if (!isTimeTba(e.startDatetime)) timedDays.add(`${game}|${day}`);
+    const slot = `${sportFamily(e.sport)}|${e.gender}|${day}`;
+    byDay.set(slot, [...(byDay.get(slot) ?? []), e]);
+  }
+
+  // Best rows first, so a weaker copy is dropped in favour of one already kept.
+  const copies = new Set<T>();
+  for (const rows of byDay.values()) {
+    const kept: T[] = [];
+    for (const e of [...rows].sort((a, b) => score(b) - score(a))) {
+      if (kept.some((k) => sameGame(k, e))) copies.add(e);
+      else kept.push(e);
+    }
   }
 
   return events.filter((e) => {
     const game = matchup(e);
     if (!game) return true;
-    if (best.get(`${game}|${e.startDatetime.getTime()}`) !== e) return false;
+    if (copies.has(e)) return false;
     // A "TBA" left beside the same game with a real time is stale. Not for baseball/softball,
     // where the second half of a doubleheader is often listed as TBA.
     const doubleheaders = e.sport === "baseball" || e.sport === "softball";
