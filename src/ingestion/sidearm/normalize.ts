@@ -307,7 +307,8 @@ export function parseStreamingInfo(description: string | null): ParsedStreamingI
   }
   const link = (pattern: RegExp) => {
     const url = description.match(pattern)?.[1] ?? null;
-    return url?.includes("/calendar.ashx/") ? null : url;
+    // "hhttps://..." is a real typo in one school's feed.
+    return !url || url.includes("/calendar.ashx/") ? null : url.replace(/^h+(?=https?:\/\/)/, "");
   };
   return {
     tvNetwork: description.match(/^TV:\s*(.+)$/m)?.[1]?.trim() ?? null,

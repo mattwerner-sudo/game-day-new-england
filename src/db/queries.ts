@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { db } from "./client";
 import { events, teams, schools, venues } from "./schema";
 import { NE_STATES, DateRange, getRangeWindow } from "./dateRange";
+import { collapseDuplicates } from "./collapse";
 import { resolveSpecialVenue } from "./specialVenues";
 import { getSchoolLogoUrl } from "@/lib/schoolLogo";
 import { slugify } from "@/lib/slug";
@@ -165,7 +166,7 @@ async function getFilteredEventsUncached(
     .where(and(...conditions))
     .orderBy(asc(events.startDatetime));
 
-  return rows.map((r) => ({
+  return collapseDuplicates(rows).map((r) => ({
     ...r,
     homeSchoolLogoUrl: resolveLogo(r.homeSchoolName, r.homeSchoolWebsiteUrl, r.homeSchoolCmsPlatform),
     awaySchoolLogoUrl: resolveLogo(r.awaySchoolName, r.awaySchoolWebsiteUrl, r.awaySchoolCmsPlatform),
