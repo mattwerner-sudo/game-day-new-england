@@ -326,3 +326,10 @@ describe("genderForSport and school-name variants", () => {
     ).toBe("Conference Meet");
   });
 });
+
+describe("parseSpecialEventName title variants", () => {
+  it("accepts a title without the sport's qualifier, or with & for and", () => {
+    expect(parseSpecialEventName("Bates College  Men's Track and Field  Bates Invitational", "Bates College", "Men's Track and Field (Indoor & Outdoor)")).toBe("Bates Invitational");
+    expect(parseSpecialEventName("Smith College Swimming & Diving Mount Holyoke Invite", "Smith College", "Swimming and Diving")).toBe("Mount Holyoke Invite");
+  });
+});

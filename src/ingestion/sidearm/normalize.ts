@@ -401,7 +401,12 @@ export function parseSpecialEventName(
   sportTitle: string
 ): string | null {
   const withoutIndex = summary.replace(/^\[[^\]]*\]\s*/, "");
-  const prefixPattern = new RegExp(`^${escapeRegex(schoolName)}(?:\\s*\\([^)]*\\))?\\s+${escapeRegex(sportTitle)}\\s+`, "i");
+  // The meet's title may drop a qualifier ("(Indoor & Outdoor)") or write "&" for "and".
+  const sportPattern = escapeRegex(sportTitle.replace(/\s*\([^)]*\)\s*$/, "")).replace(/\s+(?:and|&)\s+/gi, " (?:and|&) ").replace(/ /g, "\\s+");
+  const prefixPattern = new RegExp(
+    `^${escapeRegex(schoolName)}(?:\\s*\\([^)]*\\))?\\s+${sportPattern}(?:\\s*\\([^)]*\\))?\\s+`,
+    "i"
+  );
   const match = withoutIndex.match(prefixPattern);
   if (!match) return null;
   const eventName = withoutIndex.slice(match[0].length).trim();

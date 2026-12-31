@@ -132,7 +132,8 @@ export function parsePrestoLocation(location: string | null): ParsedPrestoLocati
   if (!location) return { venueName: "TBD", city: null, state: null };
   const parts = location.split(",").map((p) => p.trim()).filter(Boolean);
   if (parts.length >= 3) {
-    return { venueName: parts[0], city: parts[1], state: normalizeState(parts[2]) };
+    // "Canton Ice House, 65 North Street, Canton, MA": city and state are the last two.
+    return { venueName: parts[0], city: parts[parts.length - 2], state: normalizeState(parts[parts.length - 1]) };
   }
   if (parts.length === 2) {
     return { venueName: parts[0], city: null, state: normalizeState(parts[1]) };

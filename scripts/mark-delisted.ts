@@ -11,9 +11,10 @@
  *   npx tsx scripts/mark-delisted.ts /tmp/gdne-audit <import-start ISO time> --apply
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { and, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { db } from "../src/db/client";
-import { events, teams } from "../src/db/schema";
+import { NE_STATES } from "../src/db/dateRange";
+import { events, teams, venues } from "../src/db/schema";
 import { sportFamily } from "../src/ingestion/sportFamily";
 import { parseIcsEvents } from "../src/ingestion/sidearm/parse";
 import { parsePrestoIcsEvents } from "../src/ingestion/presto/parse";
@@ -44,10 +45,14 @@ async function main() {
       home: events.homeTeamId,
       away: events.awayTeamId,
       updated: events.updatedAt,
+      state: venues.state,
     })
     .from(events)
+    .leftJoin(venues, eq(events.venueId, venues.id))
     .where(
       and(
+        // Meets are one row shared by many schools, so no single calendar settles them.
+        eq(events.type, "game"),
         inArray(events.source, ["sidearm", "presto"]),
         inArray(events.status, ["scheduled"]),
         gt(events.startDatetime, new Date())
@@ -60,7 +65,9 @@ async function main() {
       .map((t) => `${schoolOf.get(t)}|${sportFamily(r.sport)}|${r.gender}|${r.start.getTime()}`);
 
   const rows = upcoming.filter((r) => r.updated < new Date(since));
-  const filled = new Set(upcoming.filter((r) => r.updated >= new Date(since)).flatMap(slots));
+  // The replacement has to be one visitors can actually see.
+  const visible = (state: string | null) => state !== null && (NE_STATES as readonly string[]).includes(state);
+  const filled = new Set(upcoming.filter((r) => r.updated >= new Date(since) && visible(r.state)).flatMap(slots));
   const replaced = rows.filter((r) => slots(r).some((slot) => filled.has(slot)));
   const rest = rows.filter((r) => !replaced.includes(r));
 
