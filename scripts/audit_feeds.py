@@ -370,9 +370,10 @@ def feed_games(school, text, resolve):
             else:
                 game["meet"] = body
         else:
-            match = re.match(r"^(.*?)\s+(vs\.?|at)\s+(.+)$", summary, re.I)
-            head = match.group(1) if match else summary
-            rest = head[len(prefix):].strip() if head.startswith(prefix) else head
+            # Skip the school's own name first: "University of Maine at Farmington" has an "at".
+            tail = summary[len(prefix):] if summary.startswith(prefix) else summary
+            match = re.match(r"^(.*?)\s+(vs\.?|at)\s+(.+)$", tail, re.I)
+            rest = (match.group(1) if match else tail).strip()
             if match:
                 title = rest
                 name = re.split(r"\s+-\s+", match.group(3))[0]
