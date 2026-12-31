@@ -118,7 +118,7 @@ function sportOf(summary: string, school: string): { sport: string; gender: "men
 const gameStream = (url: string | null) =>
   url && url.startsWith("http") && !/espn\.com\/(where|search|watch\/schedule|watch\/?(\?[^/]*)?$)/i.test(url) ? url : null;
 function gameTicket(url: string | null): string | null {
-  if (!url || !url.startsWith("http") || /season|\/combo\/|SEA(\?|$)/.test(url)) return null;
+  if (!url || !url.startsWith("http") || /season(?!_code)|\/combo\/|SEA(\?|$)/.test(url)) return null;
   const clean = new URL(url);
   // Some feeds paste links that still carry the copier's Google Analytics ids.
   for (const key of [...clean.searchParams.keys()]) if (/^_g/.test(key)) clean.searchParams.delete(key);
@@ -190,8 +190,14 @@ function toGame(school: School, raw: RawIcsGame, tickets: Map<string, string>): 
   const kind = sportOf(summary, school.name);
   if (!kind || /cancel|postpone|\bppd\b/i.test(raw.summary)) return null;
   const presto = school.cmsPlatform === "presto";
-  const matchup = presto ? parsePrestoMatchup(summary, Boolean(raw.location)) : parseMatchup(summary);
+  let matchup = presto ? parsePrestoMatchup(summary, Boolean(raw.location)) : parseMatchup(summary);
   if (!matchup) return null;
+  // Some schools write home games "Them vs. Us" with a location (see presto/ingestSchool.ts).
+  if ("otherName" in matchup && matchup.otherName) {
+    if (findSchool(unshield(clean(matchup.opponentName)), SCHOOLS_SEED)?.name === school.name) {
+      matchup = { isHome: true, opponentName: matchup.otherName, isNeutralSite: false };
+    }
+  }
   const opponent = unshield(clean(matchup.opponentName));
   if (looksLikeMeetName(opponent) || /^(tbd|tba)\b/i.test(opponent)) return null;
 
