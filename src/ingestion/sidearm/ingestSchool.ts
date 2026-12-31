@@ -22,6 +22,10 @@ import {
 import { getTeamOverride } from "./conferenceOverrides";
 import { findSchoolByName, upsertTeam, upsertVenue, upsertEvent, upsertSpecialEvent } from "../upsert";
 
+function withoutEmpty<T extends object>(fields: T): Partial<T> {
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null)) as Partial<T>;
+}
+
 export interface School {
   id: string;
   name: string;
@@ -244,9 +248,9 @@ async function ingestSportGames(
     const ticketUrl =
       (gameId && meta.ticketUrlsByGameId.get(gameId)) || parseTicketUrl(game.description);
     const streaming = parseStreamingInfo(game.description);
-    const linkFields = matchup.isHome
-      ? { ticketUrl, sourceUrl: game.url, ...streaming }
-      : {};
+    // Only what the feed actually gives: a null here would wipe a link found elsewhere
+    // (the schedule page, or scripts/links/).
+    const linkFields = matchup.isHome ? withoutEmpty({ ticketUrl, sourceUrl: game.url, ...streaming }) : {};
 
     // "team"/"opponent" in the source result are relative to this school's own schedule
     // page, not home/away - map onto home/away using the same isHome signal already used
